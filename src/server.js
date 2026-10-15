@@ -78,8 +78,13 @@ app.use('/docs', (req, res) => res.redirect('/api-docs'));
 app.use('/auth', authRoutes);
 
 // Pendaftaran Modular Routes BKN (Dilindungi oleh Auth Middleware: HttpOnly Cookie atau x-api-key)
+// Mendukung pemanggilan via:
+// 1. /apisiasn/1.0/... (URL standar BKN)
+// 2. /api/... (Shorthand)
+// 3. /... (Langsung dari root, misal /pns/data-utama/...)
 app.use('/apisiasn/1.0', authMiddleware, apiRoutes);
 app.use('/api', authMiddleware, apiRoutes);
+app.use('/', authMiddleware, apiRoutes);
 
 // Global Error Handler
 app.use((err, req, res, next) => {

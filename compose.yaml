@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  gateway:
+    image: si-asn-gateway:1.0.0
+    build: .
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+      PORT: '3005'
+    ports:
+      - '${GATEWAY_BIND_IP:-127.0.0.1}:${GATEWAY_PORT:-3005}:3005'
+    logging:
+      driver: json-file
+      options:
+        max-size: '10m'
+        max-file: '3'

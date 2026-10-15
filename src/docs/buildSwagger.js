@@ -18,7 +18,7 @@ Gateway ini bertindak sebagai **Reverse Proxy** yang mengurus autentikasi Dual-T
   servers: [
     {
       url: '/',
-      description: 'Root Gateway (Auth & Profil)'
+      description: 'Root Gateway (Auth, Profil, & Endpoint Langsung)'
     },
     {
       url: '/apisiasn/1.0',
@@ -28,6 +28,26 @@ Gateway ini bertindak sebagai **Reverse Proxy** yang mengurus autentikasi Dual-T
       url: '/api',
       description: 'Shorthand Proxy Gateway (/api)'
     }
+  ],
+  components: {
+    securitySchemes: {
+      ApiKeyAuth: {
+        type: 'apiKey',
+        in: 'header',
+        name: 'x-api-key',
+        description: 'Gunakan API Key pengguna gateway (misal: gw_d192573bd80eee64d5a9aef55e2e6b4fc01f24b1109d1c9f)'
+      },
+      BearerAuth: {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        description: 'Gunakan JWT Access Token dari hasil login /auth/login'
+      }
+    }
+  },
+  security: [
+    { ApiKeyAuth: [] },
+    { BearerAuth: [] }
   ],
   tags: [
     { name: 'Autentikasi Gateway', description: 'Registrasi, Login HttpOnly Cookie, Refresh Token, dan Riwayat Audit Log Gateway' },
