@@ -256,10 +256,12 @@ Sejak Checkpoint 10, setiap aplikasi yang ingin mengakses data SIASN **didaftark
 
 ### Alur integrasi aplikasi
 1. Minta **Client ID** (`sgw_…`) dan **Client Secret** (`sgs_…`) ke admin gateway. Simpan di backend, bukan di frontend.
-2. Ambil access token (berlaku maks. 15 menit, tanpa refresh token):
+2. Ambil access token (berlaku maks. 15 menit, tanpa refresh token). Simpan Client ID/Secret
+   di variabel lingkungan backend, jangan ditulis langsung di kode atau perintah:
    ```bash
+   # CLIENT_ID dan CLIENT_SECRET diambil dari environment / secret store aplikasi
    curl -X POST http://localhost:3005/oauth/token \
-     -u "sgw_xxx:sgs_xxx" \
+     -u "$CLIENT_ID:$CLIENT_SECRET" \
      -d grant_type=client_credentials
    # opsional: -d "scope=pns:read" untuk membatasi izin token
    ```
@@ -267,7 +269,7 @@ Sejak Checkpoint 10, setiap aplikasi yang ingin mengakses data SIASN **didaftark
 3. Panggil endpoint SIASN dengan token tersebut:
    ```bash
    curl http://localhost:3005/apisiasn/1.0/pns/data-utama/199001012020011001 \
-     -H "Authorization: Bearer sga_…"
+     -H "Authorization: Bearer $ACCESS_TOKEN"
    ```
 4. Uji token & lihat identitas aplikasi: `GET /oauth/me`.
 

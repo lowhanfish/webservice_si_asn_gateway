@@ -35,7 +35,7 @@ Gateway ini bertindak sebagai **Reverse Proxy** yang mengurus autentikasi Dual-T
         type: 'apiKey',
         in: 'header',
         name: 'x-api-key',
-        description: 'Gunakan API Key pengguna gateway (misal: gw_d192573bd80eee64d5a9aef55e2e6b4fc01f24b1109d1c9f)'
+        description: 'Gunakan API Key pengguna gateway (misal: gw_<api-key-anda>)'
       },
       BearerAuth: {
         type: 'http',

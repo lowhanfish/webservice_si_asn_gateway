@@ -76,7 +76,7 @@ Isi minimal:
 | Variabel | Keterangan |
 |---|---|
 | `PORT` | `3005` |
-| `DATABASE_URL` | `mysql://user:password@127.0.0.1:3306/simpeg_gateway`. Karakter khusus di password di-URL-encode (`@` → `%40`) |
+| `DATABASE_URL` | `mysql://<user>:<password>@127.0.0.1:3306/simpeg_gateway`. Karakter khusus di password di-URL-encode (`@` → `%40`) |
 | `BKN_CONSUMER_KEY`, `BKN_CONSUMER_SECRET`, `TOKEN_AUTHx` | Kredensial BKN |
 | `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | String acak yang panjang |
 | `CREDENTIAL_ENCRYPTION_KEY` | Buat sekali dengan `openssl rand -hex 32`. **Jangan diganti** setelah ada kredensial aplikasi |
