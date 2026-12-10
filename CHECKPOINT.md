@@ -76,3 +76,16 @@ Dokumen ini mencatat status, arsitektur, dan checkpoint pengembangan proyek `web
   - Konfigurasi `package.json` dengan script `npm run seed`
   - Pembaruan `README.md` dengan panduan instalasi Prisma, seeding akun admin, dan contoh login
   - Commit & Push ke Git
+
+- [x] **Checkpoint 9: Fondasi Data Registrasi Aplikasi (meniru konsep eSign Konsel)**
+  - Keputusan desain: dashboard server-rendered di Express, peran Admin + Operator OPD (+ Auditor), scope per modul baca/tulis, klien lama (`x-api-key`/JWT cookie) didukung sementara sebagai *legacy*
+  - Model Prisma baru: `AdminUser`, `AdminSession`, `Application`, `Credential`, `AccessToken`, `AuditEvent`; `ApiAccessLog` ditambah `applicationId` + index
+  - Model lama `User`, `RefreshToken`, `ApiAccessLog` tetap ada (tidak ada data yang dihapus)
+  - `src/config/scopes.js`: 19 modul → 34 scope (`pns:read`, `jabatan:write`, …) + `requiredScope(method, path)`
+  - `src/services/auditService.js`: pencatat kejadian audit (`admin.login`, `credential.revealed`, …)
+  - `prisma/seed.js`: membuat akun admin dashboard dari `SEED_ADMIN_*` di `.env` (password acak jika kosong)
+  - `npx prisma db push` ke `simpeg_gateway` & `npm run seed` berhasil (admin dashboard `admin` dibuat)
+
+- [ ] **Checkpoint 10: Akses API Aplikasi** — `POST /oauth/token`, middleware token + scope + IP/Origin + rate limit, tutup register publik
+- [ ] **Checkpoint 11: Dashboard Admin** — Ringkasan, Aplikasi, Kredensial, Jejak audit, Pengguna
+- [ ] **Checkpoint 12: Panduan Integrasi** — Swagger & halaman panduan

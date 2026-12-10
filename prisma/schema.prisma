@@ -7,23 +7,27 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// ==========================================================
+// LEGACY (Checkpoint 7): akun klien dengan x-api-key / JWT cookie.
+// Tetap didukung selama masa transisi, lalu dimatikan.
+// ==========================================================
 model User {
-  id             Int            @id @default(autoincrement())
-  name           String         @db.VarChar(100)
-  username       String         @unique @db.VarChar(50)
-  email          String         @unique @db.VarChar(100)
-  password       String         @db.VarChar(255)
-  appName        String         @db.VarChar(100) // Nama aplikasi (misal: "SIMPEG Konawe Selatan")
-  purpose        String         @db.Text        // Keperluan pendaftaran (misal: "untuk integrasi simpegda")
-  allowedDomains String?        @db.VarChar(255) // Domain yang diizinkan (misal: simpeg.konaweselatankab.go.id)
-  apiKey         String         @unique @db.VarChar(100) // API Key alternatif untuk klien server-to-server
-  role           String         @default("CLIENT") // ADMIN / CLIENT
-  status         String         @default("ACTIVE") // ACTIVE / PENDING / SUSPENDED
-  createdAt      DateTime       @default(now())
-  updatedAt      DateTime       @updatedAt
+  id             Int      @id @default(autoincrement())
+  name           String   @db.VarChar(100)
+  username       String   @unique @db.VarChar(50)
+  email          String   @unique @db.VarChar(100)
+  password       String   @db.VarChar(255)
+  appName        String   @db.VarChar(100) // Nama aplikasi (misal: "SIMPEG Konawe Selatan")
+  purpose        String   @db.Text // Keperluan pendaftaran (misal: "untuk integrasi simpegda")
+  allowedDomains String?  @db.VarChar(255) // Domain yang diizinkan (misal: simpeg.konaweselatankab.go.id)
+  apiKey         String   @unique @db.VarChar(100) // API Key alternatif untuk klien server-to-server
+  role           String   @default("CLIENT") // ADMIN / CLIENT
+  status         String   @default("ACTIVE") // ACTIVE / PENDING / SUSPENDED
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
 
-  refreshTokens  RefreshToken[]
-  accessLogs     ApiAccessLog[]
+  refreshTokens RefreshToken[]
+  accessLogs    ApiAccessLog[]
 
   @@map("users")
 }
@@ -41,17 +45,178 @@ model RefreshToken {
 }
 
 model ApiAccessLog {
-  id            Int      @id @default(autoincrement())
+  id            Int          @id @default(autoincrement())
   userId        Int?
-  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
-  endpoint      String   @db.VarChar(500) // Endpoint yang diakses (/apisiasn/1.0/...)
-  method        String   @db.VarChar(10)  // GET, POST, DELETE
-  domain        String?  @db.VarChar(255) // Origin / Referer domain pemanggil
-  clientIp      String?  @db.VarChar(50)  // IP Address pengakses
-  statusCode    Int                       // Status respon HTTP
-  executionTime Int                       // Waktu eksekusi dalam milidetik (ms)
-  userAgent     String?  @db.Text         // Keterangan klien/browser
-  createdAt     DateTime @default(now())
+  user          User?        @relation(fields: [userId], references: [id], onDelete: SetNull)
+  endpoint      String       @db.VarChar(500) // Endpoint yang diakses (/apisiasn/1.0/...)
+  method        String       @db.VarChar(10) // GET, POST, DELETE
+  domain        String?      @db.VarChar(255) // Origin / Referer domain pemanggil
+  clientIp      String?      @db.VarChar(50) // IP Address pengakses
+  statusCode    Int // Status respon HTTP
+  executionTime Int // Waktu eksekusi dalam milidetik (ms)
+  userAgent     String?      @db.Text // Keterangan klien/browser
+  applicationId String? // Diisi jika request memakai access token aplikasi (CP10+)
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  createdAt     DateTime     @default(now())
 
+  @@index([createdAt])
+  @@index([applicationId, createdAt])
   @@map("api_access_logs")
+}
+
+// ==========================================================
+// CHECKPOINT 9: Registrasi Aplikasi & Dashboard Admin
+// ==========================================================
+
+// Akun login dashboard admin (bukan untuk akses API).
+model AdminUser {
+  id           Int       @id @default(autoincrement())
+  name         String    @db.VarChar(100)
+  username     String    @unique @db.VarChar(50)
+  email        String?   @unique @db.VarChar(100)
+  phone        String?   @db.VarChar(30)
+  passwordHash String    @db.VarChar(255)
+  role         String    @default("OPERATOR") @db.VarChar(20) // ADMIN / OPERATOR / AUDITOR
+  status       String    @default("ACTIVE") @db.VarChar(20) // ACTIVE / INACTIVE
+  lastLoginAt  DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  sessions             AdminSession[]
+  ownedApplications    Application[]  @relation("ApplicationOwner")
+  createdApplications  Application[]  @relation("ApplicationCreator")
+  reviewedApplications Application[]  @relation("ApplicationReviewer")
+  createdCredentials   Credential[]   @relation("CredentialCreator")
+  revokedCredentials   Credential[]   @relation("CredentialRevoker")
+  auditEvents          AuditEvent[]
+
+  @@map("admin_users")
+}
+
+// Sesi login dashboard. Token sesi disimpan sebagai hash SHA-256.
+model AdminSession {
+  id                Int       @id @default(autoincrement())
+  tokenHash         String    @unique @db.VarChar(64)
+  adminUserId       Int
+  adminUser         AdminUser @relation(fields: [adminUserId], references: [id], onDelete: Cascade)
+  ip                String?   @db.VarChar(50)
+  userAgent         String?   @db.Text
+  reauthenticatedAt DateTime? // Konfirmasi ulang password (misal sebelum melihat secret)
+  expiresAt         DateTime
+  revokedAt         DateTime?
+  createdAt         DateTime  @default(now())
+
+  @@index([adminUserId])
+  @@map("admin_sessions")
+}
+
+// Aplikasi yang terintegrasi dengan gateway (SIMPEG, Absensi, E-Kinerja, dst).
+model Application {
+  id              String  @id @default(uuid()) @db.VarChar(36)
+  name            String  @db.VarChar(100)
+  institution     String  @db.VarChar(150) // Instansi / OPD penanggung jawab
+  purpose         String? @db.Text // Keperluan integrasi
+  status          String  @default("DRAFT") @db.VarChar(20) // DRAFT / PENDING / ACTIVE / INACTIVE / REJECTED
+  reviewNote      String? @db.Text // Catatan persetujuan / alasan penolakan
+  requestedScopes Json? // Scope yang diajukan operator
+
+  // Pembatasan akses (satu nilai per baris; kosong = tidak dibatasi)
+  allowedIps     String? @db.Text // IP / CIDR
+  allowedOrigins String? @db.Text // skema://host[:port]
+
+  // Batas pemakaian
+  rateLimitPerMinute Int @default(30)
+  quotaPerDay        Int @default(500)
+  maxConcurrent      Int @default(2)
+
+  ownerId      Int?
+  owner        AdminUser? @relation("ApplicationOwner", fields: [ownerId], references: [id], onDelete: SetNull)
+  createdById  Int?
+  createdBy    AdminUser? @relation("ApplicationCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  reviewedById Int?
+  reviewedBy   AdminUser? @relation("ApplicationReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+  reviewedAt   DateTime?
+
+  deletedAt DateTime? // Soft delete: riwayat & audit tetap tersimpan
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+
+  credentials  Credential[]
+  accessTokens AccessToken[]
+  accessLogs   ApiAccessLog[]
+  auditEvents  AuditEvent[]
+
+  @@index([status])
+  @@index([ownerId])
+  @@map("applications")
+}
+
+// Kredensial OAuth2 client credentials milik aplikasi.
+// client_secret disimpan sebagai hash (verifikasi) + terenkripsi (untuk "Lihat / Salin").
+model Credential {
+  id              String      @id @default(uuid()) @db.VarChar(36)
+  applicationId   String      @db.VarChar(36)
+  application     Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  label           String      @db.VarChar(100)
+  clientId        String      @unique @db.VarChar(64)
+  secretHash      String      @db.VarChar(64) // SHA-256 hex
+  secretEncrypted String      @db.Text // AES-256-GCM (iv:tag:ciphertext)
+  scopes          Json // ["pns:read", "jabatan:write", ...]
+  status          String      @default("ACTIVE") @db.VarChar(20) // ACTIVE / REVOKED
+  expiresAt       DateTime
+  lastUsedAt      DateTime?
+  createdById     Int?
+  createdBy       AdminUser?  @relation("CredentialCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  revokedById     Int?
+  revokedBy       AdminUser?  @relation("CredentialRevoker", fields: [revokedById], references: [id], onDelete: SetNull)
+  revokedAt       DateTime?
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+
+  accessTokens AccessToken[]
+
+  @@index([applicationId, status])
+  @@map("credentials")
+}
+
+// Access token singkat hasil POST /oauth/token. Disimpan sebagai hash.
+model AccessToken {
+  id            Int         @id @default(autoincrement())
+  tokenHash     String      @unique @db.VarChar(64)
+  credentialId  String      @db.VarChar(36)
+  credential    Credential  @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+  applicationId String      @db.VarChar(36)
+  application   Application @relation(fields: [applicationId], references: [id], onDelete: Cascade)
+  scopes        Json
+  ip            String?     @db.VarChar(50)
+  expiresAt     DateTime
+  revokedAt     DateTime?
+  createdAt     DateTime    @default(now())
+
+  @@index([applicationId, expiresAt])
+  @@index([credentialId])
+  @@map("access_tokens")
+}
+
+// Jejak audit berbasis kejadian (login admin, kredensial dilihat, token diterbitkan, akses ditolak, dst).
+model AuditEvent {
+  id            BigInt       @id @default(autoincrement())
+  eventType     String       @db.VarChar(64) // contoh: admin.login, credential.revealed
+  outcome       String       @db.VarChar(20) // SUCCESS / FAILURE / INFO
+  actorType     String       @db.VarChar(20) // ADMIN / APPLICATION / SYSTEM
+  actorAdminId  Int?
+  actorAdmin    AdminUser?   @relation(fields: [actorAdminId], references: [id], onDelete: SetNull)
+  applicationId String?      @db.VarChar(36) // Aplikasi terkait (pelaku atau target)
+  application   Application? @relation(fields: [applicationId], references: [id], onDelete: SetNull)
+  message       String?      @db.VarChar(500)
+  metadata      Json? // Detail tambahan, tanpa secret/token/NIK
+  ip            String?      @db.VarChar(50)
+  userAgent     String?      @db.Text
+  createdAt     DateTime     @default(now())
+
+  @@index([createdAt])
+  @@index([eventType, createdAt])
+  @@index([applicationId, createdAt])
+  @@index([actorAdminId, createdAt])
+  @@map("audit_events")
 }
