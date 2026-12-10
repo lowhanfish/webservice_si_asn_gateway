@@ -1,78 +1,208 @@
-# Deployment Docker ke CentOS 7
+# Deployment Docker
 
-Image menjalankan Node.js 22 dan Prisma di Debian Bookworm. Kompatibilitas
-dengan kernel dan Docker CentOS 7 harus diuji di server tujuan.
-Periksa `docker --version`, `uname -m`, dan `uname -r` terlebih dahulu.
-Panduan ini memakai database MySQL yang sudah tersedia.
+Panduan memasang gateway di server Linux (diuji untuk CentOS 7) memakai Docker
+Compose. Image menjalankan Node.js 22 dan Prisma di Debian Bookworm; periksa
+`docker --version`, `uname -m`, dan `uname -r` di server tujuan terlebih dahulu.
 
-## 1. Konfigurasi server
+Setelah terpasang, gateway menyediakan:
 
-Salin source project ke direktori deployment di server (tanpa `node_modules`
-dan `.env` lokal). Buat `.env` dari `.env.example` dan isi kredensial di server:
+| Path | Fungsi |
+|---|---|
+| `/` | Browser diarahkan ke dashboard; klien API mendapat info JSON |
+| `/admin` | Dashboard admin (aplikasi, kredensial, jejak audit, pengguna) |
+| `/oauth/token` | Penerbitan access token aplikasi (OAuth2 client credentials) |
+| `/apisiasn/1.0/...`, `/api/...` | Proxy ke Web Service SIASN BKN |
+| `/api-docs` | Swagger UI |
+| `/health` | Status gateway & token BKN |
+
+---
+
+## 0. Prasyarat (cek sebelum mulai)
+
+1. **IP publik keluar server harus ter-whitelist di BKN.** Tanpa itu gateway
+   tetap jalan, tetapi semua permintaan ke SIASN ditolak BKN. Cek IP keluar:
+   ```sh
+   curl ifconfig.me
+   ```
+2. **MySQL dapat dijangkau dari server**, dan akun database diizinkan dari IP
+   server tersebut (firewall MySQL + grant user).
+   - `localhost` pada `DATABASE_URL` berarti *container gateway sendiri*, bukan host.
+     Untuk MySQL di host, pakai IP host yang dapat dijangkau dari jaringan Docker.
+     Untuk MySQL di container lain, pakai nama service pada jaringan Docker yang sama.
+   - Password pada URL database harus di-URL-encode jika mengandung karakter khusus.
+3. **Docker dan Compose plugin** terpasang:
+   ```sh
+   docker --version
+   docker compose version
+   ```
+   Pada Compose standalone lama, ganti `docker compose` dengan
+   `docker-compose -f compose.yaml` (format Compose 3.8).
+
+---
+
+## 1. Ambil kode
 
 ```sh
-cp .env.example .env
-chmod 600 .env
+git clone https://github.com/lowhanfish/webservice_si_asn_gateway.git /opt/si-asn-gateway
+cd /opt/si-asn-gateway
 ```
 
-Atur `NODE_ENV=production`, JWT secret yang kuat, kredensial BKN,
-dan `DATABASE_URL`. Password pada URL database harus di-URL-encode jika
-mengandung karakter khusus. Jangan masukkan `.env` ke image atau registry.
+---
 
-`localhost` pada `DATABASE_URL` berarti container gateway sendiri.
-Untuk MySQL pada host CentOS, gunakan IP host yang dapat diakses dari jaringan
-Docker; pastikan MySQL menerima koneksi dari jaringan tersebut dan akun
-database memiliki izin yang sesuai. Untuk MySQL di container lain, gunakan
-nama container/service pada jaringan Docker yang sama.
+## 2. Siapkan `.env`
 
-Port default hanya terikat ke `127.0.0.1:3005`, cocok untuk reverse proxy
-di host. Untuk akses langsung dari jaringan, tambahkan `GATEWAY_BIND_IP`
-di `.env` dengan IP interface server yang dikehendaki. Pastikan akses jaringan
-dibatasi untuk klien yang diizinkan. Gunakan `COOKIE_SECURE=true` jika klien
-mengakses lewat HTTPS.
+`.env` tidak pernah masuk ke git maupun image. Pilih salah satu:
 
-## 2. Build dan inisialisasi
+- **Server tambahan untuk database yang sudah dipakai:** salin `.env` dari
+  komputer/server lama lewat jalur aman, lalu sesuaikan nilai di tabel bawah.
+  ```sh
+  # dijalankan dari komputer asal
+  scp .env USER@SERVER:/opt/si-asn-gateway/.env
+  ```
+- **Instalasi baru:** buat dari template.
+  ```sh
+  cp .env.example .env
+  ```
 
-Jika server menyediakan Compose plugin:
+Lalu batasi izin file dan sunting isinya:
+
+```sh
+chmod 600 .env
+nano .env
+```
+
+| Variabel | Nilai di server |
+|---|---|
+| `DATABASE_URL` | URL MySQL yang dapat dijangkau dari container |
+| `CREDENTIAL_ENCRYPTION_KEY` | **Harus sama** di semua server yang memakai database yang sama. Jangan diganti setelah ada kredensial aplikasi, karena Client Secret lama tidak bisa dibuka lagi. Untuk instalasi baru, buat dengan `node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"` |
+| `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET` | String acak yang panjang (dipakai jalur legacy) |
+| `BKN_CONSUMER_KEY`, `BKN_CONSUMER_SECRET`, `TOKEN_AUTHx` | Kredensial BKN yang masih aktif |
+| `COOKIE_SECURE` | `true` hanya jika gateway diakses lewat **HTTPS**. Jika `true` tetapi diakses lewat http biasa, login dashboard gagal karena cookie tidak dikirim |
+| `TRUST_PROXY` | `loopback` jika memakai reverse proxy di host yang sama (lihat langkah 5); `false` jika tanpa proxy |
+| `GATEWAY_BIND_IP` | Kosongkan (default `127.0.0.1`) bila memakai reverse proxy; isi IP interface server bila klien mengakses port 3005 langsung |
+| `LEGACY_AUTH_ENABLED` | `true` selama masa transisi; `false` setelah semua klien memakai OAuth |
+
+`NODE_ENV=production` dan `PORT=3005` sudah diatur oleh `compose.yaml`.
+
+---
+
+## 3. Inisialisasi database (hanya untuk database baru)
+
+**Lewati langkah ini** jika database sudah dipakai gateway versi dashboard
+(tabel `admin_users`, `applications`, dst. sudah ada dan akun admin sudah dibuat).
+
+Untuk database baru atau yang belum punya tabel dashboard:
 
 ```sh
 docker compose build gateway
-```
-
-Untuk database baru, buat tabel secara eksplisit:
-
-```sh
 docker compose run --rm gateway ./node_modules/.bin/prisma db push
 ```
 
-Untuk database yang sudah berisi data, backup dan tinjau perubahan schema
-sebelum menjalankan `db push`. Jangan gunakan `--accept-data-loss`.
-Sinkronisasi schema dan seed tidak dijalankan otomatis saat container mulai.
+Untuk database yang sudah berisi data, **backup terlebih dahulu** dan tinjau
+perubahan schema. Jangan gunakan `--accept-data-loss`. Sinkronisasi schema
+dan seed tidak pernah dijalankan otomatis saat container mulai.
 
-Seed bawaan project memakai password admin tetap dan akan mereset password
-akun yang sudah ada. Tinjau `prisma/seed.js` dan ganti password bawaannya
-sebelum build jika perlu membuat admin; setelah itu jalankan satu kali:
+Buat akun admin dashboard pertama. Seed membaca `SEED_ADMIN_*` dari `.env`;
+jika `SEED_ADMIN_PASSWORD` kosong, password acak dibuat dan **ditampilkan sekali**:
 
 ```sh
-docker compose run --rm gateway npm run seed
+docker compose run --rm \
+  -e SEED_ADMIN_USERNAME=admin -e SEED_ADMIN_NAME="Administrator Gateway" \
+  gateway npm run seed
+```
+
+Seed tidak mengubah password akun yang sudah ada, kecuali
+`SEED_ADMIN_RESET_PASSWORD=true`. Seed tidak lagi membuat akun legacy.
+
+---
+
+## 4. Build dan jalankan
+
+```sh
+docker compose build gateway
 docker compose up -d gateway
 docker compose logs --tail=100 gateway
+```
+
+Cek dari server:
+
+```sh
 curl -f http://127.0.0.1:3005/
 curl -f http://127.0.0.1:3005/health
 ```
 
-Healthcheck container memeriksa `/` untuk memastikan HTTP server hidup.
-Endpoint `/health` juga meminta token BKN; cek koneksi database secara
-terpisah melalui login atau endpoint yang mengakses database.
+`/health` harus menampilkan `"wso2": "OK"` dan `"auth": "OK"`. Jika gagal,
+biasanya IP server belum ter-whitelist BKN atau `TOKEN_AUTHx` sudah kedaluwarsa.
+Healthcheck container hanya memeriksa `/` agar tidak meminta token ke BKN.
 
-Jika menggunakan Compose standalone lama, ganti `docker compose` dengan
-`docker-compose -f compose.yaml` (file menggunakan format Compose 3.8).
+---
 
-## 3. Alternatif tanpa Compose
+## 5. Akses dari luar (reverse proxy + HTTPS)
+
+Container hanya terikat ke `127.0.0.1:3005`. Akses dari luar sebaiknya lewat
+nginx di host dengan HTTPS. Contoh konfigurasi:
+
+```nginx
+server {
+    listen 443 ssl;
+    server_name gateway.konaweselatankab.go.id;
+
+    ssl_certificate     /etc/ssl/certs/gateway.crt;
+    ssl_certificate_key /etc/ssl/private/gateway.key;
+
+    # Upload dokumen ke SIASN (multipart) dapat berukuran besar
+    client_max_body_size 50m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3005;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_read_timeout 90s;
+    }
+}
+```
+
+- `X-Forwarded-For $remote_addr` (bukan `$proxy_add_x_forwarded_for`) mencegah
+  klien memalsukan IP; gateway membaca header ini karena `TRUST_PROXY=loopback`.
+- Whitelist IP per aplikasi di dashboard bergantung pada IP yang benar. Jika
+  nginx berjalan di mesin lain, isi `TRUST_PROXY` dengan IP/CIDR proxy tersebut.
+- Dengan HTTPS, set `COOKIE_SECURE=true` lalu `docker compose up -d gateway`.
+
+Buka `https://gateway.konaweselatankab.go.id/` → browser diarahkan ke halaman
+login dashboard.
+
+Tanpa reverse proxy: isi `GATEWAY_BIND_IP` dengan IP server, set
+`TRUST_PROXY=false`, dan batasi akses port 3005 di firewall hanya untuk klien
+yang diizinkan.
+
+---
+
+## 6. Update versi
+
+```sh
+cd /opt/si-asn-gateway
+git pull
+docker compose build gateway
+docker compose up -d gateway
+docker compose logs --tail=50 gateway
+```
+
+Jika rilis baru mengubah `prisma/schema.prisma`, backup database lalu jalankan
+`prisma db push` (langkah 3) **sebelum** `up -d`. Baca `CHECKPOINT.md` untuk
+melihat perubahan per rilis.
+
+Catatan: batas permintaan aplikasi dihitung di memori proses, sehingga ikut
+ter-reset saat container dijalankan ulang, dan berlaku per instance bila
+gateway dijalankan di lebih dari satu server.
+
+---
+
+## 7. Alternatif tanpa Compose
 
 ```sh
 docker build -t si-asn-gateway:1.0.0 .
-docker run --rm --env-file .env si-asn-gateway:1.0.0 ./node_modules/.bin/prisma db push
 docker run -d --name si-asn-gateway --restart unless-stopped \
   --env-file .env -e NODE_ENV=production -e PORT=3005 \
   -p 127.0.0.1:3005:3005 \
@@ -80,27 +210,32 @@ docker run -d --name si-asn-gateway --restart unless-stopped \
   si-asn-gateway:1.0.0
 ```
 
-## 4. Kirim image dari komputer lain
+Inisialisasi database tanpa Compose:
 
-Untuk server Intel/AMD 64-bit, build image Linux amd64. Build ini memerlukan
-Docker daemon dan dukungan Buildx pada komputer build:
+```sh
+docker run --rm --env-file .env si-asn-gateway:1.0.0 ./node_modules/.bin/prisma db push
+docker run --rm --env-file .env si-asn-gateway:1.0.0 npm run seed
+```
+
+---
+
+## 8. Kirim image dari komputer lain
+
+Jika server tidak bisa build sendiri (mis. tanpa akses internet ke npm), build
+image Linux amd64 di komputer lain. Ini memerlukan Docker daemon dan Buildx:
 
 ```sh
 docker buildx build --platform linux/amd64 --load -t si-asn-gateway:1.0.0 .
 docker save -o si-asn-gateway-1.0.0.tar si-asn-gateway:1.0.0
-scp si-asn-gateway-1.0.0.tar USER@SERVER:/path/deployment/
+scp si-asn-gateway-1.0.0.tar USER@SERVER:/opt/si-asn-gateway/
 ```
 
-Di server, gunakan `.env` dan `compose.yaml` yang sudah disiapkan:
+Di server, dengan `.env` dan `compose.yaml` yang sudah disiapkan:
 
 ```sh
 docker load -i si-asn-gateway-1.0.0.tar
 docker compose up -d --no-build gateway
 ```
 
-Untuk instalasi pertama, jalankan inisialisasi database dari langkah 2
-setelah `docker load` dan sebelum `up`. Untuk registry, tag image dengan
-alamat registry tujuan lalu `docker push`; kredensial registry dimasukkan
-melalui `docker login`.
-
-Pastikan IP publik keluar server gateway terdaftar dalam whitelist BKN.
+Untuk registry, tag image dengan alamat registry tujuan lalu `docker push`;
+kredensial registry dimasukkan melalui `docker login`.
