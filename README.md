@@ -304,6 +304,10 @@ http://localhost:3005/api-docs
 ```
 Gunakan antarmuka ini untuk melihat daftar parameter, query, dan mencoba endpoint secara interaktif.
 
+Untuk mencoba endpoint: klik **Authorize** → bagian **OAuth2**, isi Client ID (`sgw_…`) dan Client Secret (`sgs_…`), centang scope yang dimiliki kredensial (atau biarkan kosong untuk semua izin), lalu **Authorize**. Swagger meminta access token ke `/oauth/token` secara otomatis. Scope yang dibutuhkan setiap endpoint tertera di deskripsinya.
+
+Panduan lengkap untuk pengembang (contoh curl & Node.js, kode error, daftar scope) ada di dashboard: menu **Panduan** (`/admin/guide`).
+
 ---
 
 ### 2. Autentikasi Pengguna & HttpOnly Cookie

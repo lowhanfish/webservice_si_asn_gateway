@@ -90,7 +90,16 @@ app.get('/', (req, res) => {
 app.get('/favicon.ico', (req, res) => res.redirect(301, '/admin/assets/favicon.png'));
 
 // Swagger UI Documentation
-app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
+app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument, {
+  customSiteTitle: 'API Docs · SIASN Gateway',
+  customfavIcon: '/admin/assets/favicon.png',
+  swaggerOptions: {
+    persistAuthorization: true, // token tetap terpasang saat halaman di-refresh
+    displayRequestDuration: true,
+    docExpansion: 'none',
+    filter: true
+  }
+}));
 app.use('/docs', (req, res) => res.redirect('/api-docs'));
 
 // Dashboard Admin (registrasi aplikasi, kredensial, jejak audit)

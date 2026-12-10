@@ -108,17 +108,15 @@ exports.token = async (req, res) => {
     return oauthError(res, 403, 'access_denied', networkError);
   }
 
-  // Scope yang diminta harus subset dari scope kredensial
+  // Scope yang diminta harus subset dari scope kredensial.
+  // Parameter scope kosong (mis. dari Swagger tanpa centang) = seluruh izin kredensial.
   const granted = Array.isArray(credential.scopes) ? credential.scopes : [];
   let scopes = granted;
-  if (req.body.scope !== undefined) {
-    const requested = [...new Set(String(req.body.scope).split(/\s+/).filter(Boolean))];
+  const requested = [...new Set(String(req.body.scope ?? '').split(/\s+/).filter(Boolean))];
+  if (requested.length) {
     const invalid = requested.filter(s => !isValidScope(s) || !granted.includes(s));
-    if (requested.length === 0 || invalid.length) {
-      return oauthError(res, 400, 'invalid_scope',
-        requested.length === 0
-          ? 'Parameter scope tidak boleh kosong. Hapus parameter scope untuk memakai seluruh izin kredensial.'
-          : `Scope tidak diizinkan untuk kredensial ini: ${invalid.join(' ')}`);
+    if (invalid.length) {
+      return oauthError(res, 400, 'invalid_scope', `Scope tidak diizinkan untuk kredensial ini: ${invalid.join(' ')}`);
     }
     scopes = requested;
   }

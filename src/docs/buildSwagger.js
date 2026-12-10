@@ -6,14 +6,22 @@ const swaggerSpec = {
   info: {
     title: 'Webservice SI-ASN BKN Gateway API',
     version: '1.0.0',
-    description: `### Dokumentasi Gateway Integrasi Web Service SI-ASN BKN (SIASNAPI-SIMPEG)
-Gateway ini bertindak sebagai **Reverse Proxy** yang mengurus autentikasi Dual-Token BKN (WSO2 OAuth2 & SSO) secara transparan.
+    description: `### Gateway Integrasi Web Service SIASN BKN — Kabupaten Konawe Selatan
+Gateway meneruskan permintaan aplikasi daerah ke SIASN BKN dan mengurus token BKN (WSO2 & SSO) secara otomatis.
+Aplikasi Anda **tidak** pernah memegang kredensial BKN.
 
-**Panduan Penggunaan untuk Pengembang Aplikasi Daerah:**
-1. Semua request dikirim ke Gateway ini tanpa perlu pusing menyisipkan token BKN.
-2. Gateway otomatis menambahkan header \`Authorization: Bearer <wso2_token>\` dan \`Auth: Bearer <sso_token>\`.
-3. URL dasar gateway dapat dipanggil menggunakan prefix \`/apisiasn/1.0\` atau \`/api\`.
-4. Untuk unduh berkas gunakan endpoint \`/download-dok?filePath=...\` yang akan langsung mengalirkan file PDF dari BKN.`
+**Cara mencoba di halaman ini:**
+1. Minta **Client ID** (\`sgw_…\`) dan **Client Secret** (\`sgs_…\`) ke admin gateway (dashboard \`/admin\`).
+2. Klik **Authorize** → bagian **OAuth2**: isi Client ID & Client Secret, centang izin (scope) yang dimiliki kredensial, lalu **Authorize**.
+   Swagger meminta access token ke \`POST /oauth/token\` dan memakainya otomatis.
+3. Uji dulu \`GET /oauth/me\`, lalu panggil endpoint SIASN sesuai izin Anda.
+
+**Catatan:**
+- Access token berlaku maks. 15 menit dan tidak memiliki refresh token. Jika kedaluwarsa, klik Authorize lagi.
+- Setiap endpoint membutuhkan scope tertentu (lihat ikon gembok): \`<modul>:read\` untuk GET, \`<modul>:write\` untuk POST/DELETE.
+- Endpoint dapat dipanggil dengan prefix \`/apisiasn/1.0\`, \`/api\`, atau langsung dari root.
+- Mencoba endpoint di sini mengirim permintaan **sungguhan** ke SIASN BKN. Gunakan data uji dan hati-hati dengan endpoint simpan/hapus.
+- \`x-api-key\` dan login JWT adalah metode **legacy** yang akan dihentikan.`
   },
   servers: [
     {
@@ -31,26 +39,42 @@ Gateway ini bertindak sebagai **Reverse Proxy** yang mengurus autentikasi Dual-T
   ],
   components: {
     securitySchemes: {
-      ApiKeyAuth: {
-        type: 'apiKey',
-        in: 'header',
-        name: 'x-api-key',
-        description: 'Gunakan API Key pengguna gateway (misal: gw_<api-key-anda>)'
+      OAuth2: {
+        type: 'oauth2',
+        description: 'Client credentials aplikasi terdaftar. Client ID & Secret diterbitkan admin gateway di dashboard /admin.',
+        flows: {
+          clientCredentials: {
+            tokenUrl: '/oauth/token',
+            scopes: {} // diisi otomatis dari src/config/scopes.js
+          }
+        }
+      },
+      ClientBasic: {
+        type: 'http',
+        scheme: 'basic',
+        description: 'Khusus POST /oauth/token: Username = Client ID (sgw_…), Password = Client Secret (sgs_…)'
       },
       BearerAuth: {
         type: 'http',
         scheme: 'bearer',
-        bearerFormat: 'JWT',
-        description: 'Gunakan JWT Access Token dari hasil login /auth/login'
+        description: 'Access token aplikasi (sga_…) hasil POST /oauth/token. (Legacy: JWT dari /auth/login)'
+      },
+      ApiKeyAuth: {
+        type: 'apiKey',
+        in: 'header',
+        name: 'x-api-key',
+        description: 'LEGACY — akan dihentikan. API Key pengguna lama (misal: gw_<api-key-anda>)'
       }
     }
   },
   security: [
-    { ApiKeyAuth: [] },
-    { BearerAuth: [] }
+    { OAuth2: [] },
+    { BearerAuth: [] },
+    { ApiKeyAuth: [] }
   ],
   tags: [
-    { name: 'Autentikasi Gateway', description: 'Registrasi, Login HttpOnly Cookie, Refresh Token, dan Riwayat Audit Log Gateway' },
+    { name: 'OAuth2 Aplikasi', description: 'Penerbitan access token aplikasi (client credentials) dan uji token' },
+    { name: 'Autentikasi Gateway', description: 'LEGACY — login pengguna lama (HttpOnly Cookie / JWT). Registrasi mandiri sudah ditutup.' },
     { name: 'Data Utama & Riwayat PNS', description: 'Pengambilan data utama dan berbagai riwayat kepegawaian PNS berdasar NIP' },
     { name: 'Jabatan', description: 'Manajemen riwayat jabatan struktural / fungsional' },
     { name: 'Kinerja & SKP', description: 'Pengelolaan SKP 2021, SKP 2022, dan Kinerja Periodik' },
@@ -169,7 +193,58 @@ function addPostMultipart(pathUrl, tag, summary, properties = {}, requiredProps 
   };
 }
 
-// 0. AUTENTIKASI GATEWAY (HTTPONLY COOKIE & AUDIT LOG)
+// 0a. OAUTH2 APLIKASI (CHECKPOINT 10)
+swaggerSpec.paths['/oauth/token'] = {
+  post: {
+    tags: ['OAuth2 Aplikasi'],
+    summary: 'Minta Access Token Aplikasi (client credentials)',
+    description: 'Autentikasi klien lewat header Basic (Client ID : Client Secret) atau field client_id/client_secret di body. ' +
+      'Tanpa parameter scope, token mendapat seluruh izin kredensial. Token berlaku maks. 900 detik.',
+    security: [{ ClientBasic: [] }],
+    requestBody: {
+      required: true,
+      content: {
+        'application/x-www-form-urlencoded': {
+          schema: {
+            type: 'object',
+            required: ['grant_type'],
+            properties: {
+              grant_type: { type: 'string', enum: ['client_credentials'], default: 'client_credentials' },
+              scope: { type: 'string', description: 'Opsional, dipisah spasi. Contoh: pns:read referensi:read' },
+              client_id: { type: 'string', description: 'Opsional jika memakai header Basic' },
+              client_secret: { type: 'string', format: 'password', description: 'Opsional jika memakai header Basic' }
+            }
+          }
+        }
+      }
+    },
+    responses: {
+      '200': {
+        description: 'Access token diterbitkan',
+        content: { 'application/json': { example: { access_token: 'sga_…', token_type: 'Bearer', expires_in: 900, scope: 'pns:read referensi:read' } } }
+      },
+      '400': { description: 'unsupported_grant_type / invalid_scope' },
+      '401': { description: 'invalid_client: Client ID/Secret salah, kredensial dicabut/kedaluwarsa, atau aplikasi tidak aktif' },
+      '403': { description: 'access_denied: IP/Origin tidak diizinkan untuk aplikasi ini' },
+      '429': { description: 'Terlalu banyak percobaan kredensial salah' }
+    }
+  }
+};
+swaggerSpec.paths['/oauth/me'] = {
+  get: {
+    tags: ['OAuth2 Aplikasi'],
+    summary: 'Uji Access Token & Lihat Identitas Aplikasi',
+    description: 'Tidak memakai kuota. Gunakan untuk memastikan token, scope, dan IP/Origin sudah benar sebelum memanggil SIASN.',
+    security: [{ OAuth2: [] }, { BearerAuth: [] }],
+    responses: {
+      '200': { description: 'Identitas aplikasi, scope token, dan batas pemakaian' },
+      '401': { description: 'invalid_token' },
+      '403': { description: 'access_denied (IP/Origin)' }
+    }
+  }
+};
+
+// 0b. AUTENTIKASI GATEWAY (LEGACY: HTTPONLY COOKIE & AUDIT LOG)
 addPostJson('/auth/register', 'Autentikasi Gateway', 'Registrasi Pengguna / Klien Gateway Baru', {
   name: 'Nama Penanggung Jawab',
   username: 'simpeg_konsel',
@@ -261,6 +336,8 @@ addPostMultipart('/jabatan/unorjabatan/document/save', 'Jabatan', 'Simpan Riwaya
   id: { type: 'string', description: 'ID Riwayat Jabatan (kosongkan jika buat baru)' },
   pns_id: { type: 'string', description: 'ID PNS BKN' },
   jenis_jabatan: { type: 'string', description: '1=struktural, 2=fungsional, 4=pelaksana' },
+  jenis_mutasi_id: { type: 'string', enum: ['MJ', 'MU'], description: 'MJ = Mutasi Jabatan, MU = Mutasi Unor' },
+  sub_jabatan_id: { type: 'string', description: 'ID rincian jabatan dari referensi SUB_JABATAN; untuk Guru Kelas: 127' },
   unor_id: { type: 'string' },
   eselon_id: { type: 'string' },
   instansi_id: { type: 'string' },
@@ -275,7 +352,7 @@ addPostMultipart('/jabatan/unorjabatan/document/save', 'Jabatan', 'Simpan Riwaya
   dok_sk_jabatan: { type: 'string', format: 'binary', description: 'File SK Jabatan (PDF)' },
   dok_surat_pelantikan: { type: 'string', format: 'binary', description: 'File Surat Pelantikan (PDF)' },
   dok_sk_mutasi: { type: 'string', format: 'binary', description: 'File SK Mutasi (PDF)' }
-});
+}, ['jenis_mutasi_id']);
 
 // 3. ANGKA KREDIT
 addGet('/angkakredit/id/{idRiwayatAngkaKredit}', 'Angka Kredit', 'Get Detail Riwayat Angka Kredit by ID', [{ name: 'idRiwayatAngkaKredit', in: 'path' }]);
@@ -720,6 +797,40 @@ addPostJson('/dashboard/aktivity/save', 'Dashboard', 'Simpan Aktivitas Resume SI
   sistem: 'string',
   waktu: 'string'
 });
+
+// ===== Scope OAuth2 & keamanan per endpoint (sumber: src/config/scopes.js) =====
+const { SCOPE_GROUPS, requiredScope } = require('../config/scopes');
+const oauthScopes = swaggerSpec.components.securitySchemes.OAuth2.flows.clientCredentials.scopes;
+for (const g of SCOPE_GROUPS) {
+  oauthScopes[`${g.module}:read`] = `Baca: ${g.label}`;
+  if (g.write) oauthScopes[`${g.module}:write`] = `Tulis/hapus: ${g.label}`;
+}
+
+const GATEWAY_ERRORS = {
+  '401': { description: 'invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa' },
+  '403': { description: 'access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)' },
+  '429': { description: 'rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui' }
+};
+
+for (const [pathUrl, ops] of Object.entries(swaggerSpec.paths)) {
+  if (pathUrl.startsWith('/oauth/')) continue;
+  for (const [method, op] of Object.entries(ops)) {
+    if (pathUrl.startsWith('/auth/')) {
+      op.security = (pathUrl === '/auth/me' || pathUrl === '/auth/logs') ? [{ BearerAuth: [] }] : [];
+      if (pathUrl === '/auth/register') {
+        op.deprecated = true;
+        op.description = 'Ditutup sejak Checkpoint 10 (HTTP 410). Aplikasi didaftarkan lewat dashboard /admin.';
+      }
+      continue;
+    }
+    const scope = requiredScope(method, pathUrl.replace(/\{[^}]+\}/g, 'x'));
+    if (scope) {
+      op.security = [{ OAuth2: [scope] }, { BearerAuth: [] }, { ApiKeyAuth: [] }];
+      op.description = `${op.description ? op.description + '\n\n' : ''}**Izin yang dibutuhkan:** \`${scope}\``;
+    }
+    op.responses = { ...op.responses, ...GATEWAY_ERRORS };
+  }
+}
 
 // Tulis ke file src/docs/swagger.json
 const targetDir = path.join(__dirname, '..', 'docs');

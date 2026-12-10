@@ -3,7 +3,7 @@
   "info": {
     "title": "Webservice SI-ASN BKN Gateway API",
     "version": "1.0.0",
-    "description": "### Dokumentasi Gateway Integrasi Web Service SI-ASN BKN (SIASNAPI-SIMPEG)\nGateway ini bertindak sebagai **Reverse Proxy** yang mengurus autentikasi Dual-Token BKN (WSO2 OAuth2 & SSO) secara transparan.\n\n**Panduan Penggunaan untuk Pengembang Aplikasi Daerah:**\n1. Semua request dikirim ke Gateway ini tanpa perlu pusing menyisipkan token BKN.\n2. Gateway otomatis menambahkan header `Authorization: Bearer <wso2_token>` dan `Auth: Bearer <sso_token>`.\n3. URL dasar gateway dapat dipanggil menggunakan prefix `/apisiasn/1.0` atau `/api`.\n4. Untuk unduh berkas gunakan endpoint `/download-dok?filePath=...` yang akan langsung mengalirkan file PDF dari BKN."
+    "description": "### Gateway Integrasi Web Service SIASN BKN — Kabupaten Konawe Selatan\nGateway meneruskan permintaan aplikasi daerah ke SIASN BKN dan mengurus token BKN (WSO2 & SSO) secara otomatis.\nAplikasi Anda **tidak** pernah memegang kredensial BKN.\n\n**Cara mencoba di halaman ini:**\n1. Minta **Client ID** (`sgw_…`) dan **Client Secret** (`sgs_…`) ke admin gateway (dashboard `/admin`).\n2. Klik **Authorize** → bagian **OAuth2**: isi Client ID & Client Secret, centang izin (scope) yang dimiliki kredensial, lalu **Authorize**.\n   Swagger meminta access token ke `POST /oauth/token` dan memakainya otomatis.\n3. Uji dulu `GET /oauth/me`, lalu panggil endpoint SIASN sesuai izin Anda.\n\n**Catatan:**\n- Access token berlaku maks. 15 menit dan tidak memiliki refresh token. Jika kedaluwarsa, klik Authorize lagi.\n- Setiap endpoint membutuhkan scope tertentu (lihat ikon gembok): `<modul>:read` untuk GET, `<modul>:write` untuk POST/DELETE.\n- Endpoint dapat dipanggil dengan prefix `/apisiasn/1.0`, `/api`, atau langsung dari root.\n- Mencoba endpoint di sini mengirim permintaan **sungguhan** ke SIASN BKN. Gunakan data uji dan hati-hati dengan endpoint simpan/hapus.\n- `x-api-key` dan login JWT adalah metode **legacy** yang akan dihentikan."
   },
   "servers": [
     {
@@ -21,32 +21,88 @@
   ],
   "components": {
     "securitySchemes": {
-      "ApiKeyAuth": {
-        "type": "apiKey",
-        "in": "header",
-        "name": "x-api-key",
-        "description": "Gunakan API Key pengguna gateway (misal: gw_<api-key-anda>)"
+      "OAuth2": {
+        "type": "oauth2",
+        "description": "Client credentials aplikasi terdaftar. Client ID & Secret diterbitkan admin gateway di dashboard /admin.",
+        "flows": {
+          "clientCredentials": {
+            "tokenUrl": "/oauth/token",
+            "scopes": {
+              "pns:read": "Baca: Data Utama & Riwayat PNS",
+              "jabatan:read": "Baca: Riwayat Jabatan",
+              "jabatan:write": "Tulis/hapus: Riwayat Jabatan",
+              "skp:read": "Baca: SKP & Kinerja Periodik",
+              "skp:write": "Tulis/hapus: SKP & Kinerja Periodik",
+              "angkakredit:read": "Baca: Angka Kredit",
+              "angkakredit:write": "Tulis/hapus: Angka Kredit",
+              "cpns:read": "Baca: CPNS & Pengadaan",
+              "cpns:write": "Tulis/hapus: CPNS & Pengadaan",
+              "diklat:read": "Baca: Diklat & Kursus",
+              "diklat:write": "Tulis/hapus: Diklat & Kursus",
+              "hukdis:read": "Baca: Hukuman Disiplin",
+              "hukdis:write": "Tulis/hapus: Hukuman Disiplin",
+              "kgb:read": "Baca: Kenaikan Gaji Berkala",
+              "kgb:write": "Tulis/hapus: Kenaikan Gaji Berkala",
+              "keluarga:read": "Baca: Data Keluarga",
+              "keluarga:write": "Tulis/hapus: Data Keluarga",
+              "kompetensi:read": "Baca: Kompetensi",
+              "kompetensi:write": "Tulis/hapus: Kompetensi",
+              "penghargaan:read": "Baca: Penghargaan",
+              "penghargaan:write": "Tulis/hapus: Penghargaan",
+              "sertifikasi:read": "Baca: Sertifikasi",
+              "sertifikasi:write": "Tulis/hapus: Sertifikasi",
+              "tubel:read": "Baca: Tugas Belajar",
+              "tubel:write": "Tulis/hapus: Tugas Belajar",
+              "talenta:read": "Baca: Manajemen Talenta",
+              "talenta:write": "Tulis/hapus: Manajemen Talenta",
+              "nonasn:read": "Baca: Non-ASN & IDIS",
+              "referensi:read": "Baca: Data Referensi",
+              "imut:read": "Baca: I-Mut (Usulan Mutasi)",
+              "dashboard:read": "Baca: Dashboard & Aktivitas",
+              "dashboard:write": "Tulis/hapus: Dashboard & Aktivitas",
+              "dokumen:read": "Baca: Dokumen & Berkas",
+              "dokumen:write": "Tulis/hapus: Dokumen & Berkas"
+            }
+          }
+        }
+      },
+      "ClientBasic": {
+        "type": "http",
+        "scheme": "basic",
+        "description": "Khusus POST /oauth/token: Username = Client ID (sgw_…), Password = Client Secret (sgs_…)"
       },
       "BearerAuth": {
         "type": "http",
         "scheme": "bearer",
-        "bearerFormat": "JWT",
-        "description": "Gunakan JWT Access Token dari hasil login /auth/login"
+        "description": "Access token aplikasi (sga_…) hasil POST /oauth/token. (Legacy: JWT dari /auth/login)"
+      },
+      "ApiKeyAuth": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "x-api-key",
+        "description": "LEGACY — akan dihentikan. API Key pengguna lama (misal: gw_<api-key-anda>)"
       }
     }
   },
   "security": [
     {
-      "ApiKeyAuth": []
+      "OAuth2": []
     },
     {
       "BearerAuth": []
+    },
+    {
+      "ApiKeyAuth": []
     }
   ],
   "tags": [
     {
+      "name": "OAuth2 Aplikasi",
+      "description": "Penerbitan access token aplikasi (client credentials) dan uji token"
+    },
+    {
       "name": "Autentikasi Gateway",
-      "description": "Registrasi, Login HttpOnly Cookie, Refresh Token, dan Riwayat Audit Log Gateway"
+      "description": "LEGACY — login pengguna lama (HttpOnly Cookie / JWT). Registrasi mandiri sudah ditutup."
     },
     {
       "name": "Data Utama & Riwayat PNS",
@@ -134,6 +190,110 @@
     }
   ],
   "paths": {
+    "/oauth/token": {
+      "post": {
+        "tags": [
+          "OAuth2 Aplikasi"
+        ],
+        "summary": "Minta Access Token Aplikasi (client credentials)",
+        "description": "Autentikasi klien lewat header Basic (Client ID : Client Secret) atau field client_id/client_secret di body. Tanpa parameter scope, token mendapat seluruh izin kredensial. Token berlaku maks. 900 detik.",
+        "security": [
+          {
+            "ClientBasic": []
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/x-www-form-urlencoded": {
+              "schema": {
+                "type": "object",
+                "required": [
+                  "grant_type"
+                ],
+                "properties": {
+                  "grant_type": {
+                    "type": "string",
+                    "enum": [
+                      "client_credentials"
+                    ],
+                    "default": "client_credentials"
+                  },
+                  "scope": {
+                    "type": "string",
+                    "description": "Opsional, dipisah spasi. Contoh: pns:read referensi:read"
+                  },
+                  "client_id": {
+                    "type": "string",
+                    "description": "Opsional jika memakai header Basic"
+                  },
+                  "client_secret": {
+                    "type": "string",
+                    "format": "password",
+                    "description": "Opsional jika memakai header Basic"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Access token diterbitkan",
+            "content": {
+              "application/json": {
+                "example": {
+                  "access_token": "sga_…",
+                  "token_type": "Bearer",
+                  "expires_in": 900,
+                  "scope": "pns:read referensi:read"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "unsupported_grant_type / invalid_scope"
+          },
+          "401": {
+            "description": "invalid_client: Client ID/Secret salah, kredensial dicabut/kedaluwarsa, atau aplikasi tidak aktif"
+          },
+          "403": {
+            "description": "access_denied: IP/Origin tidak diizinkan untuk aplikasi ini"
+          },
+          "429": {
+            "description": "Terlalu banyak percobaan kredensial salah"
+          }
+        }
+      }
+    },
+    "/oauth/me": {
+      "get": {
+        "tags": [
+          "OAuth2 Aplikasi"
+        ],
+        "summary": "Uji Access Token & Lihat Identitas Aplikasi",
+        "description": "Tidak memakai kuota. Gunakan untuk memastikan token, scope, dan IP/Origin sudah benar sebelum memanggil SIASN.",
+        "security": [
+          {
+            "OAuth2": []
+          },
+          {
+            "BearerAuth": []
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Identitas aplikasi, scope token, dan batas pemakaian"
+          },
+          "401": {
+            "description": "invalid_token"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin)"
+          }
+        }
+      }
+    },
     "/auth/register": {
       "post": {
         "tags": [
@@ -167,7 +327,10 @@
           "400": {
             "description": "Validasi data gagal"
           }
-        }
+        },
+        "security": [],
+        "deprecated": true,
+        "description": "Ditutup sejak Checkpoint 10 (HTTP 410). Aplikasi didaftarkan lewat dashboard /admin."
       }
     },
     "/auth/login": {
@@ -198,7 +361,8 @@
           "400": {
             "description": "Validasi data gagal"
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/refresh": {
@@ -226,7 +390,8 @@
           "400": {
             "description": "Validasi data gagal"
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/logout": {
@@ -254,7 +419,8 @@
           "400": {
             "description": "Validasi data gagal"
           }
-        }
+        },
+        "security": []
       }
     },
     "/auth/me": {
@@ -277,7 +443,12 @@
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/auth/logs": {
@@ -319,7 +490,12 @@
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ]
       }
     },
     "/pns/data-utama/{nipBaru}": {
@@ -346,13 +522,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/data-anak/{nipBaru}": {
@@ -379,13 +578,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/data-pasangan/{nipBaru}": {
@@ -412,13 +634,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-jabatan/{nipBaru}": {
@@ -445,13 +690,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-golongan/{nipBaru}": {
@@ -478,13 +746,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-pendidikan/{nipBaru}": {
@@ -511,13 +802,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-diklat/{nipBaru}": {
@@ -544,13 +858,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-kursus/{nipBaru}": {
@@ -577,13 +914,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-hukdis/{nipBaru}": {
@@ -610,13 +970,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-skp/{nipBaru}": {
@@ -643,13 +1026,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-skp22/{nipBaru}": {
@@ -676,13 +1082,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-kinerjaperiodik/{nipBaru}": {
@@ -709,13 +1138,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-angkakredit/{nipBaru}": {
@@ -742,13 +1194,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-cltn/{nipBaru}": {
@@ -775,13 +1250,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-kontrak/{nipBaru}": {
@@ -808,13 +1306,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-potensi/{nipBaru}": {
@@ -841,13 +1362,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-kompetensi/{nipBaru}": {
@@ -874,13 +1418,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-dp3/{nipBaru}": {
@@ -907,13 +1474,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-sertifikasi/{nipBaru}": {
@@ -940,13 +1530,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-masakerja/{nipBaru}": {
@@ -973,13 +1586,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-kgb/{nipBaru}": {
@@ -1006,13 +1642,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-pemberhentian/{nipBaru}": {
@@ -1039,13 +1698,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-tubel/{nipBaru}": {
@@ -1072,13 +1754,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-penghargaan/{nipBaru}": {
@@ -1105,13 +1810,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-pindahinstansi/{nipBaru}": {
@@ -1138,13 +1866,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-pnsunor/{nipBaru}": {
@@ -1171,13 +1922,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/rw-pwk/{nipBaru}": {
@@ -1204,13 +1978,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/nilaiipasn/{nipBaru}": {
@@ -1237,13 +2034,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/jabatan/id/{idRiwayatJabatan}": {
@@ -1270,13 +2090,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "jabatan:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `jabatan:read`"
       }
     },
     "/jabatan/pns/{nipBaru}": {
@@ -1303,13 +2146,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "jabatan:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `jabatan:read`"
       }
     },
     "/jabatan/save": {
@@ -1351,8 +2217,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "jabatan:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `jabatan:write`"
       }
     },
     "/jabatan/unorjabatan/save": {
@@ -1387,8 +2276,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "jabatan:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `jabatan:write`"
       }
     },
     "/jabatan/delete/{idRiwayatJabatan}": {
@@ -1414,8 +2326,31 @@
           },
           "400": {
             "description": "Request tidak valid"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "jabatan:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `jabatan:write`"
       }
     },
     "/jabatan/unorjabatan/document/save": {
@@ -1430,7 +2365,9 @@
             "multipart/form-data": {
               "schema": {
                 "type": "object",
-                "required": [],
+                "required": [
+                  "jenis_mutasi_id"
+                ],
                 "properties": {
                   "id": {
                     "type": "string",
@@ -1443,6 +2380,18 @@
                   "jenis_jabatan": {
                     "type": "string",
                     "description": "1=struktural, 2=fungsional, 4=pelaksana"
+                  },
+                  "jenis_mutasi_id": {
+                    "type": "string",
+                    "enum": [
+                      "MJ",
+                      "MU"
+                    ],
+                    "description": "MJ = Mutasi Jabatan, MU = Mutasi Unor"
+                  },
+                  "sub_jabatan_id": {
+                    "type": "string",
+                    "description": "ID rincian jabatan dari referensi SUB_JABATAN; untuk Guru Kelas: 127"
                   },
                   "unor_id": {
                     "type": "string"
@@ -1503,8 +2452,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "jabatan:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `jabatan:write`"
       }
     },
     "/angkakredit/id/{idRiwayatAngkaKredit}": {
@@ -1531,13 +2503,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "angkakredit:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `angkakredit:read`"
       }
     },
     "/angkakredit/delete/{idRiwayatAngkaKredit}": {
@@ -1563,8 +2558,31 @@
           },
           "400": {
             "description": "Request tidak valid"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "angkakredit:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `angkakredit:write`"
       }
     },
     "/angkakredit/save": {
@@ -1607,8 +2625,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "angkakredit:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `angkakredit:write`"
       }
     },
     "/angkakredit/document/save": {
@@ -1689,8 +2730,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "angkakredit:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `angkakredit:write`"
       }
     },
     "/skp/id/{idRiwayatSkp}": {
@@ -1717,13 +2781,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "skp:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `skp:read`"
       }
     },
     "/skp/save": {
@@ -1765,8 +2852,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "skp:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `skp:write`"
       }
     },
     "/skp/2021/save": {
@@ -1805,8 +2915,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "skp:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `skp:write`"
       }
     },
     "/skp22/id/{idRiwayatSkp22}": {
@@ -1833,13 +2966,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "skp:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `skp:read`"
       }
     },
     "/skp22/save": {
@@ -1879,8 +3035,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "skp:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `skp:write`"
       }
     },
     "/skp22/document/save": {
@@ -1946,8 +3125,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "skp:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `skp:write`"
       }
     },
     "/kinerjaperiodik/delete/{idRiwayatKinerjaPeriodik}": {
@@ -1973,8 +3175,31 @@
           },
           "400": {
             "description": "Request tidak valid"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "skp:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `skp:write`"
       }
     },
     "/kinerjaperiodik/save": {
@@ -2011,8 +3236,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "skp:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `skp:write`"
       }
     },
     "/cpns/save": {
@@ -2052,8 +3300,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "cpns:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `cpns:write`"
       }
     },
     "/cpns/document/save": {
@@ -2125,8 +3396,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "cpns:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `cpns:write`"
       }
     },
     "/pengadaan/dokumen-pengadaan": {
@@ -2153,13 +3447,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "cpns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `cpns:read`"
       }
     },
     "/pengadaan/list-pengadaan-instansi": {
@@ -2204,13 +3521,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "cpns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `cpns:read`"
       }
     },
     "/diklat/document/save": {
@@ -2275,8 +3615,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "diklat:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `diklat:write`"
       }
     },
     "/kursus/id/{idRiwayatKursus}": {
@@ -2303,13 +3666,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "diklat:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `diklat:read`"
       }
     },
     "/kursus/delete/{idRiwayatKursus}": {
@@ -2335,8 +3721,31 @@
           },
           "400": {
             "description": "Request tidak valid"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "diklat:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `diklat:write`"
       }
     },
     "/kursus/save": {
@@ -2375,8 +3784,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "diklat:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `diklat:write`"
       }
     },
     "/kursus/document/save": {
@@ -2445,8 +3877,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "diklat:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `diklat:write`"
       }
     },
     "/hukdis/id/{idRiwayatHukdis}": {
@@ -2473,13 +3928,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "hukdis:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `hukdis:read`"
       }
     },
     "/hukdis/save": {
@@ -2519,8 +3997,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "hukdis:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `hukdis:write`"
       }
     },
     "/kgb/save": {
@@ -2556,8 +4057,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "kgb:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `kgb:write`"
       }
     },
     "/kgb/delete/{idRiwayatKgb}": {
@@ -2583,8 +4107,31 @@
           },
           "400": {
             "description": "Request tidak valid"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "kgb:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `kgb:write`"
       }
     },
     "/pns/list-pensiun-instansibynip": {
@@ -2611,13 +4158,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/list-pensiun-instansi": {
@@ -2653,13 +4223,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/kp-instansi-byId": {
@@ -2686,13 +4279,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/pns/list-kp-instansi": {
@@ -2737,13 +4353,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "pns:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `pns:read`"
       }
     },
     "/keluarga/pasangan/save": {
@@ -2782,8 +4421,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "keluarga:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `keluarga:write`"
       }
     },
     "/keluarga/anak/save": {
@@ -2821,8 +4483,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "keluarga:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `keluarga:write`"
       }
     },
     "/kompetensi/refkegiatan": {
@@ -2858,13 +4543,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "kompetensi:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `kompetensi:read`"
       }
     },
     "/kompetensi/refinstitusipenkom": {
@@ -2900,13 +4608,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "kompetensi:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `kompetensi:read`"
       }
     },
     "/kompetensi/refkegiataninstansi/save": {
@@ -2939,8 +4670,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "kompetensi:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `kompetensi:write`"
       }
     },
     "/kompetensi/potensi/save": {
@@ -2975,8 +4729,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "kompetensi:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `kompetensi:write`"
       }
     },
     "/kompetensi/kompetensi/save": {
@@ -3014,8 +4791,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "kompetensi:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `kompetensi:write`"
       }
     },
     "/penghargaan/id/{idRiwayatPenghargaan}": {
@@ -3042,13 +4842,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "penghargaan:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `penghargaan:read`"
       }
     },
     "/penghargaan/delete/{idRiwayatPenghargaan}": {
@@ -3074,8 +4897,31 @@
           },
           "400": {
             "description": "Request tidak valid"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "penghargaan:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `penghargaan:write`"
       }
     },
     "/penghargaan/save": {
@@ -3109,8 +4955,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "penghargaan:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `penghargaan:write`"
       }
     },
     "/penghargaan/document/save": {
@@ -3161,8 +5030,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "penghargaan:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `penghargaan:write`"
       }
     },
     "/sertifikasi/save": {
@@ -3197,8 +5089,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "sertifikasi:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `sertifikasi:write`"
       }
     },
     "/sertifikasi/delete/{idRiwayatSertifikasi}": {
@@ -3224,8 +5139,31 @@
           },
           "400": {
             "description": "Request tidak valid"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "sertifikasi:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `sertifikasi:write`"
       }
     },
     "/tubel/save": {
@@ -3259,8 +5197,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "tubel:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `tubel:write`"
       }
     },
     "/partition/profesi-instansi": {
@@ -3287,13 +5248,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "talenta:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `talenta:read`"
       }
     },
     "/partition/list-pg-instansi": {
@@ -3320,13 +5304,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "talenta:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `talenta:read`"
       }
     },
     "/tm/talentmapping-save": {
@@ -3359,8 +5366,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "talenta:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `talenta:write`"
       }
     },
     "/tm/detail-nilai-sumbu-tm": {
@@ -3377,13 +5407,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "talenta:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `talenta:read`"
       }
     },
     "/nonasn/data/{nik}": {
@@ -3410,13 +5463,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "nonasn:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `nonasn:read`"
       }
     },
     "/idis/usulan-pelaporan-detail": {
@@ -3479,13 +5555,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "nonasn:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `nonasn:read`"
       }
     },
     "/idis/usulan-pelaporan": {
@@ -3502,13 +5601,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "nonasn:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `nonasn:read`"
       }
     },
     "/imut/simpeg/usulan/list": {
@@ -3553,13 +5675,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "imut:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `imut:read`"
       }
     },
     "/referensi/ref-unor": {
@@ -3595,13 +5740,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "referensi:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `referensi:read`"
       }
     },
     "/download-dok": {
@@ -3628,13 +5796,36 @@
           "400": {
             "description": "Parameter request tidak valid"
           },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
           "404": {
             "description": "Data tidak ditemukan di BKN"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           },
           "500": {
             "description": "Kesalahan internal server BKN"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "dokumen:read"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `dokumen:read`"
       }
     },
     "/upload-photo": {
@@ -3671,8 +5862,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "dokumen:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `dokumen:write`"
       }
     },
     "/upload-dok": {
@@ -3709,8 +5923,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "dokumen:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `dokumen:write`"
       }
     },
     "/upload-dok-rw": {
@@ -3752,8 +5989,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "dokumen:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `dokumen:write`"
       }
     },
     "/upload-dok-sk-kp": {
@@ -3799,8 +6059,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "dokumen:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `dokumen:write`"
       }
     },
     "/upload-dok-sk-nip": {
@@ -3854,8 +6137,31 @@
         "responses": {
           "200": {
             "description": "Berhasil mengunggah dokumen ke BKN"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "dokumen:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `dokumen:write`"
       }
     },
     "/dashboard/aktivity/delete/{idAktivitas}": {
@@ -3881,8 +6187,31 @@
           },
           "400": {
             "description": "Request tidak valid"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "dashboard:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `dashboard:write`"
       }
     },
     "/dashboard/aktivity/save": {
@@ -3916,8 +6245,31 @@
           },
           "400": {
             "description": "Validasi data gagal"
+          },
+          "401": {
+            "description": "invalid_token: token tidak ada, salah, dicabut, atau kedaluwarsa"
+          },
+          "403": {
+            "description": "access_denied (IP/Origin) atau insufficient_scope (izin tidak dimiliki)"
+          },
+          "429": {
+            "description": "rate_limited: batas per menit, kuota 24 jam, atau proses bersamaan terlampaui"
           }
-        }
+        },
+        "security": [
+          {
+            "OAuth2": [
+              "dashboard:write"
+            ]
+          },
+          {
+            "BearerAuth": []
+          },
+          {
+            "ApiKeyAuth": []
+          }
+        ],
+        "description": "**Izin yang dibutuhkan:** `dashboard:write`"
       }
     }
   }

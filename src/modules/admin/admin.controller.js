@@ -507,6 +507,17 @@ exports.updateUser = async (req, res) => {
 
 // ===================== PROFIL =====================
 
+exports.guidePage = (req, res) => {
+  const ttl = Math.min(Math.max(parseInt(process.env.APP_TOKEN_TTL_SECONDS, 10) || 900, 60), 3600);
+  res.render('guide', {
+    title: 'Panduan integrasi',
+    nav: 'guide',
+    baseUrl: `${req.protocol}://${req.get('host')}`,
+    tokenTtl: ttl,
+    scopeGroups: SCOPE_GROUPS
+  });
+};
+
 exports.profilePage = (req, res) => {
   res.render('profile', { title: 'Profil saya', nav: 'profile' });
 };

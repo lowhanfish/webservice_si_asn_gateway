@@ -191,3 +191,6 @@ legend { font-weight: 700; padding: 0 6px; }
 .auth-brand img { width: 56px; height: 66px; object-fit: contain; }
 .auth-brand strong { display: block; font-size: 15px; }
 .auth-brand span { display: block; font-size: 12.5px; color: var(--muted); }
+
+/* Panduan integrasi */
+.codeblock { font-family: var(--mono); font-size: 12px; line-height: 1.55; background: #0f1b2d; color: #e6edf6; border-radius: 8px; padding: 12px 14px; overflow-x: auto; white-space: pre; margin: 8px 0 12px; }

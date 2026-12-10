@@ -1,0 +1,128 @@
+<%- include('partials/head') %>
+<div class="pagehead">
+  <div>
+    <p class="eyebrow">Untuk pengembang aplikasi</p>
+    <h1>Panduan integrasi</h1>
+    <p class="muted">Langkah menghubungkan aplikasi OPD ke SIASN BKN melalui gateway ini. Halaman ini boleh dibagikan isinya ke tim pengembang.</p>
+  </div>
+  <a class="btn" href="/api-docs" target="_blank" rel="noopener">Buka API Docs ↗</a>
+</div>
+
+<section class="card">
+  <h2>Alur singkat</h2>
+  <ol class="steps">
+    <li><strong>Daftarkan aplikasi</strong> di menu <a href="/admin/apps">Aplikasi</a>: nama, penanggung jawab, izin (scope), IP server, dan Origin.</li>
+    <li><strong>Admin meninjau &amp; mengaktifkan</strong> aplikasi, lalu menerbitkan kredensial: <code>Client ID</code> (<code>sgw_…</code>) dan <code>Client Secret</code> (<code>sgs_…</code>).</li>
+    <li><strong>Backend aplikasi</strong> meminta access token ke <code>POST /oauth/token</code>, lalu memanggil endpoint SIASN dengan header <code>Authorization: Bearer sga_…</code>.</li>
+    <li><strong>Pantau</strong> pemakaian dan penolakan di halaman detail aplikasi dan <a href="/admin/audit">Jejak audit</a>.</li>
+  </ol>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>1. Ambil access token</h2>
+    <p class="muted small">Client Secret hanya boleh disimpan di server backend (variabel lingkungan / secret store), jangan di aplikasi browser atau mobile.</p>
+    <pre class="codeblock">curl -X POST <%= baseUrl %>/oauth/token \
+  -u "$CLIENT_ID:$CLIENT_SECRET" \
+  -d grant_type=client_credentials</pre>
+    <p class="muted small">Respon:</p>
+    <pre class="codeblock">{
+  "access_token": "sga_…",
+  "token_type": "Bearer",
+  "expires_in": 900,
+  "scope": "pns:read referensi:read"
+}</pre>
+    <p class="muted small">Opsional: kirim <code>scope=pns:read</code> untuk meminta sebagian izin saja.</p>
+  </section>
+
+  <section class="card">
+    <h2>2. Panggil endpoint SIASN</h2>
+    <pre class="codeblock">curl <%= baseUrl %>/apisiasn/1.0/pns/data-utama/{NIP} \
+  -H "Authorization: Bearer $ACCESS_TOKEN"</pre>
+    <p class="muted small">Uji token tanpa memakai kuota:</p>
+    <pre class="codeblock">curl <%= baseUrl %>/oauth/me \
+  -H "Authorization: Bearer $ACCESS_TOKEN"</pre>
+    <p class="muted small">Prefix <code>/apisiasn/1.0</code>, <code>/api</code>, atau tanpa prefix menuju endpoint yang sama.</p>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Contoh Node.js (token disimpan &amp; diperbarui otomatis)</h2>
+  <pre class="codeblock">const BASE = '<%= baseUrl %>';
+let cached = { token: null, exp: 0 };
+
+async function getToken() {
+  if (cached.token &amp;&amp; Date.now() &lt; cached.exp - 60_000) return cached.token;
+  const basic = Buffer.from(`${process.env.CLIENT_ID}:${process.env.CLIENT_SECRET}`).toString('base64');
+  const res = await fetch(`${BASE}/oauth/token`, {
+    method: 'POST',
+    headers: { Authorization: `Basic ${basic}`, 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: 'grant_type=client_credentials'
+  });
+  if (!res.ok) throw new Error(`Token gagal: ${res.status} ${await res.text()}`);
+  const data = await res.json();
+  cached = { token: data.access_token, exp: Date.now() + data.expires_in * 1000 };
+  return cached.token;
+}
+
+async function siasn(path) {
+  const res = await fetch(`${BASE}/apisiasn/1.0${path}`, {
+    headers: { Authorization: `Bearer ${await getToken()}` }
+  });
+  if (res.status === 401) cached.token = null; // token dicabut/kedaluwarsa: minta ulang di panggilan berikutnya
+  return res;
+}
+
+// const r = await siasn('/pns/data-utama/199001012020011001');</pre>
+</section>
+
+<div class="grid-2">
+  <section class="card">
+    <h2>Kode error gateway</h2>
+    <div class="tablewrap">
+    <table>
+      <thead><tr><th>HTTP</th><th>Kode</th><th>Arti &amp; tindakan</th></tr></thead>
+      <tbody>
+        <tr><td>401</td><td><code>invalid_client</code></td><td>Client ID/Secret salah, kredensial dicabut/kedaluwarsa, atau aplikasi tidak aktif.</td></tr>
+        <tr><td>401</td><td><code>invalid_token</code></td><td>Token tidak ada, salah, atau kedaluwarsa. Minta token baru.</td></tr>
+        <tr><td>400</td><td><code>invalid_scope</code></td><td>Meminta izin yang tidak dimiliki kredensial.</td></tr>
+        <tr><td>403</td><td><code>insufficient_scope</code></td><td>Endpoint butuh izin lain. Ajukan penambahan izin ke admin.</td></tr>
+        <tr><td>403</td><td><code>access_denied</code></td><td>IP server atau Origin tidak terdaftar untuk aplikasi.</td></tr>
+        <tr><td>429</td><td><code>rate_limited</code></td><td>Batas per menit, kuota 24 jam, atau proses bersamaan terlampaui. Lihat header <code>Retry-After</code>.</td></tr>
+        <tr><td>5xx</td><td>—</td><td>Gangguan di SIASN BKN atau gateway. Coba lagi beberapa saat.</td></tr>
+      </tbody>
+    </table>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>Aturan keamanan</h2>
+    <ul class="steps">
+      <li>Access token berlaku maks. <strong><%= Math.round(tokenTtl / 60) %> menit</strong>, tanpa refresh token. Minta ulang dengan Client ID/Secret.</li>
+      <li>Panggil gateway dari <strong>server backend</strong> dengan IP yang didaftarkan. Request dari IP lain ditolak.</li>
+      <li>Jika Client Secret bocor, minta admin <strong>mencabut atau merotasi</strong> kredensial segera.</li>
+      <li>Setiap panggilan tercatat (aplikasi, endpoint, IP, status) untuk audit.</li>
+      <li>Endpoint simpan/hapus mengubah data <strong>sungguhan</strong> di SIASN BKN.</li>
+    </ul>
+  </section>
+</div>
+
+<section class="card">
+  <h2>Daftar izin (scope)</h2>
+  <p class="muted small"><code>&lt;modul&gt;:read</code> untuk GET, <code>&lt;modul&gt;:write</code> untuk POST/PUT/DELETE. Detail tiap endpoint ada di <a href="/api-docs" target="_blank" rel="noopener">API Docs</a> (ikon gembok).</p>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Modul</th><th>Scope</th><th>Prefix path</th></tr></thead>
+    <tbody>
+      <% scopeGroups.forEach(g => { %>
+        <tr>
+          <td><%= g.label %></td>
+          <td><code class="scope"><%= g.module %>:read</code><% if (g.write) { %> <code class="scope"><%= g.module %>:write</code><% } %></td>
+          <td class="muted small"><%= g.prefixes.join(', ') %></td>
+        </tr>
+      <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+<%- include('partials/foot') %>

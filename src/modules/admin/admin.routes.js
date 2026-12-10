@@ -62,6 +62,7 @@ admin.post('/apps/:id/credentials/:cid/rotate', ADMIN, ctrl.rotateCredential);
 admin.post('/apps/:id/credentials/:cid/revoke', ADMIN, ctrl.revokeCredential);
 
 admin.get('/audit', ctrl.auditLog);
+admin.get('/guide', ctrl.guidePage);
 
 admin.get('/users', ADMIN, ctrl.listUsers);
 admin.post('/users', ADMIN, ctrl.createUser);

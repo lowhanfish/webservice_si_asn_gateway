@@ -103,4 +103,10 @@ Dokumen ini mencatat status, arsitektur, dan checkpoint pengembangan proyek `web
   - Legacy `x-api-key`/JWT tetap jalan dengan header `Deprecation` (`LEGACY_AUTH_ENABLED`), `POST /auth/register` → 410 (`LEGACY_REGISTER_ENABLED`)
   - `TRUST_PROXY` (default `loopback`) untuk membaca IP asli di belakang reverse proxy
   - Uji end-to-end lokal: 23/23 lulus
-- [ ] **Checkpoint 12: Panduan Integrasi** — Swagger & halaman panduan
+- [x] **Checkpoint 12: Panduan Integrasi** — Swagger & halaman panduan
+  - Swagger: security scheme `OAuth2` (client credentials, `tokenUrl: /oauth/token`), 34 scope dibangkitkan otomatis dari `src/config/scopes.js`
+  - Setiap endpoint SIASN mencantumkan scope yang dibutuhkan (ikon gembok) dan respon 401/403/429 gateway; `/oauth/token` & `/oauth/me` terdokumentasi; `x-api-key`/JWT ditandai legacy, `/auth/register` deprecated
+  - Swagger UI: `persistAuthorization`, filter, durasi request; tombol **Authorize** langsung meminta token
+  - `POST /oauth/token`: parameter `scope` kosong = seluruh izin kredensial (agar Authorize tanpa centang tetap jalan)
+  - Dashboard: menu **Panduan** (`/admin/guide`) berisi alur, contoh curl & Node.js (cache token), tabel kode error, aturan keamanan, daftar scope
+  - Uji: 10/10 lulus (token & scope, Swagger UI, render panduan tanpa inline style/script)
