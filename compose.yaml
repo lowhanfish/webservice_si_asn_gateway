@@ -1,17 +1,16 @@
-version: '3.8'
-
 services:
   gateway:
-    image: si-asn-gateway:1.0.0
     build: .
-    restart: unless-stopped
+    image: diskominfokonsel/si-asn-gateway:latest
+    container_name: si-asn-gateway
+    restart: always
     env_file:
       - .env
     environment:
       NODE_ENV: production
-      PORT: '3005'
-    ports:
-      - '${GATEWAY_BIND_IP:-127.0.0.1}:${GATEWAY_PORT:-3005}:3005'
+    # Memakai jaringan host CentOS 7 (sama seperti KONI Konsel):
+    # gateway mendengarkan langsung di PORT dari .env (default 3005).
+    network_mode: "host"
     logging:
       driver: json-file
       options:
