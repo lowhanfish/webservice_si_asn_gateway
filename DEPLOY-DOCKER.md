@@ -17,6 +17,45 @@ Setelah terpasang, gateway menyediakan:
 
 ---
 
+## ⚡ Cara cepat: `deploy.sh`
+
+Cukup satu perintah. Script membangun image, menyinkronkan schema database
+(tanpa menghapus data), membuat admin dashboard bila belum ada, mengganti
+container, lalu mengecek kesehatan. Jika gateway baru tidak merespons,
+container lama otomatis dijalankan kembali.
+
+**Pertama kali** di server:
+
+```sh
+git clone https://github.com/lowhanfish/webservice_si_asn_gateway.git /opt/si-asn-gateway
+cd /opt/si-asn-gateway
+./deploy.sh
+```
+
+**Setiap update** berikutnya:
+
+```sh
+cd /opt/si-asn-gateway && git pull && ./deploy.sh
+```
+
+Catatan:
+- Jika `.env` belum ada tetapi container `si-asn-gateway` sedang berjalan,
+  konfigurasinya disalin otomatis ke `.env`. Jika tidak ada keduanya, buat
+  dulu dengan `cp .env.example .env` lalu isi.
+- Jika `CREDENTIAL_ENCRYPTION_KEY` belum ada, script membuatnya di `.env`.
+  Jangan diganti setelah ada kredensial aplikasi.
+- Container berjalan dengan `--network host` di port `PORT` dari `.env`
+  (default 3005), sama seperti instalasi sebelumnya.
+- Container sebelumnya disimpan sebagai `si-asn-gateway-old` sampai deploy
+  berikutnya. Rollback manual:
+  `docker rm -f si-asn-gateway && docker rename si-asn-gateway-old si-asn-gateway && docker start si-asn-gateway`
+- Backup database sebelum update yang mengubah `prisma/schema.prisma`
+  (lihat `CHECKPOINT.md`).
+
+Bagian di bawah ini menjelaskan langkah manualnya secara rinci.
+
+---
+
 ## 0. Prasyarat (cek sebelum mulai)
 
 1. **IP publik keluar server harus ter-whitelist di BKN.** Tanpa itu gateway
