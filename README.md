@@ -14,7 +14,7 @@ Aplikasi ini bertindak sebagai jembatan pada server yang memiliki IP Publik ter-
 - [Katalog Modul & Endpoint (22 Tag, 100 Endpoint)](#-katalog-modul--endpoint)
 - [Panduan Instalasi & Menjalankan](#-panduan-instalasi--menjalankan)
 - [Konfigurasi Environment (.env)](#-konfigurasi-environment-env)
-- [Akun Master Admin & Seeding](#-akun-master-admin-bawaan)
+- [Akun Admin Dashboard & Seeding](#-akun-admin-dashboard)
 - [Panduan Integrasi Aplikasi Klien](#-panduan-integrasi-aplikasi-klien)
   - [1. Mengakses Swagger UI](#1-mengakses-swagger-ui)
   - [2. Autentikasi Pengguna & HttpOnly Cookie](#2-autentikasi-pengguna--httponly-cookie)
@@ -187,7 +187,7 @@ cp .env.example .env
 Buka file `.env` dan sesuaikan kredensial BKN serta URL database MySQL (`DATABASE_URL`).
 
 ### 4. Sinkronisasi Database & Seed Akun Admin
-Sinkronisasikan struktur tabel ke database MySQL `simpeg_gateway` dan daftarkan akun master admin bawaan:
+Sinkronisasikan struktur tabel ke database MySQL `simpeg_gateway` dan buat akun admin dashboard (lihat bagian Akun Admin Dashboard):
 ```bash
 npx prisma db push
 npm run seed
@@ -224,25 +224,24 @@ npm start
 
 ---
 
-## 👑 Akun Master Admin Bawaan
+## 👑 Akun Admin Dashboard
 
-Sistem telah dilengkapi dengan akun administrator utama untuk login pertama kali:
+Akun admin dashboard dibuat dengan `npm run seed` dari variabel `.env`:
 
-| Parameter | Nilai Bawaan |
+| Variabel | Keterangan |
 |---|---|
-| **Username** | `kikensbatara` |
-| **Password** | `cocodark` |
-| **Nama** | `Kiken S Batara` |
-| **Email** | `kikensbatara@gateway.local` |
-| **Role** | `ADMIN` |
-| **Keperluan** | `Administrator Sistem Gateway SIASN` |
-| **API Key** | `gw_d192573bd80eee64d5a9aef55e2e6b4fc01f24b1109d1c9f` |
+| `SEED_ADMIN_USERNAME` | Username (default `admin`) |
+| `SEED_ADMIN_NAME` | Nama tampilan |
+| `SEED_ADMIN_EMAIL` | Email (opsional) |
+| `SEED_ADMIN_PASSWORD` | Kosongkan agar password acak dibuat dan **ditampilkan sekali** di terminal |
+| `SEED_ADMIN_RESET_PASSWORD` | `true` untuk mereset password akun yang sudah ada |
 
-> [!TIP]
-> Jika database di-reset atau dipasang pada server baru, Anda dapat membuat kembali akun master admin ini kapan saja dengan perintah:
-> ```bash
-> npm run seed
-> ```
+```bash
+npm run seed
+```
+
+> [!WARNING]
+> Jangan menulis password atau API key di README, CHECKPOINT, atau file lain yang masuk ke git. Ganti password lewat menu **Profil** di dashboard.
 
 ---
 

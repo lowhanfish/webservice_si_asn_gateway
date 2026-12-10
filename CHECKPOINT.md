@@ -72,7 +72,7 @@ Dokumen ini mencatat status, arsitektur, dan checkpoint pengembangan proyek `web
   - Commit & Push ke Git
 
 - [x] **Checkpoint 8: Seeding Akun Master Admin & Dokumentasi Lengkap**
-  - Pembuatan script database seed `prisma/seed.js` untuk akun master admin (`kikensbatara` : `cocodark`)
+  - Pembuatan script database seed `prisma/seed.js` untuk akun master admin (kredensial tidak lagi dicatat di dokumen; akun ini dihapus pada 2026-12-10, diganti admin dashboard yang dibuat lewat `SEED_ADMIN_*`)
   - Konfigurasi `package.json` dengan script `npm run seed`
   - Pembaruan `README.md` dengan panduan instalasi Prisma, seeding akun admin, dan contoh login
   - Commit & Push ke Git
