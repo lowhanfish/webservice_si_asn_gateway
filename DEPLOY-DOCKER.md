@@ -6,6 +6,34 @@ website KONI Konsel. Setiap update cukup `git pull` lalu `docker compose up -d -
 
 ---
 
+## 0. Server Produksi Saat Ini
+
+| Item | Nilai |
+|---|---|
+| Domain | https://si-asn-gateway.konaweselatankab.go.id/ |
+| Dashboard | https://si-asn-gateway.konaweselatankab.go.id/admin |
+| Folder project di server | `/opt/si-asn-gateway` |
+| Container | `si-asn-gateway` (`docker compose`, `network_mode: host`, port 3005) |
+| Database | MySQL `simpeg_gateway` di server yang sama (`127.0.0.1:3306`) |
+| Akses SSH | Lihat `DEPLOY-SERVER.local.md` (tidak di-commit karena repo publik). **Aktifkan Octa terlebih dahulu** sebelum SSH |
+
+Update rutin di server:
+
+```bash
+# 1. Aktifkan Octa, lalu SSH ke server
+# 2. Di server:
+cd /opt/si-asn-gateway
+git pull origin main
+docker compose up -d --build
+curl -s http://127.0.0.1:3005/health
+```
+
+Jika build gagal mengunduh image dasar (`DeadlineExceeded` / `i/o timeout` ke
+Docker Hub), jalankan `docker pull node:22-bookworm-slim` lalu ulangi build.
+Gateway lama tetap berjalan selama `docker compose build` berlangsung.
+
+---
+
 ## 1. Arsitektur
 
 - **Container**: Node.js 22 (Debian Bookworm Slim) + Prisma ORM.

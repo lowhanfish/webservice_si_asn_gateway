@@ -143,3 +143,6 @@ vite.config.ts.timestamp-*
 .vite/
 
 .DS_Store
+
+# Catatan internal server (alamat SSH, dsb.) — jangan di-commit, repo publik
+*.local.md
