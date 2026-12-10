@@ -86,6 +86,9 @@ app.get('/', (req, res) => {
   });
 });
 
+// Favicon untuk browser (agar tidak tertolak auth gateway dan mengotori log)
+app.get('/favicon.ico', (req, res) => res.redirect(301, '/admin/assets/favicon.png'));
+
 // Swagger UI Documentation
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 app.use('/docs', (req, res) => res.redirect('/api-docs'));

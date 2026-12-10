@@ -4,15 +4,16 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title><%= title %> · <%= brand %></title>
-  <link rel="stylesheet" href="/admin/assets/admin.css">
-  <script src="/admin/assets/admin.js" defer></script>
+  <link rel="icon" type="image/png" href="/admin/assets/favicon.png?v=<%= v %>">
+  <link rel="stylesheet" href="/admin/assets/admin.css?v=<%= v %>">
+  <script src="/admin/assets/admin.js?v=<%= v %>" defer></script>
 </head>
 <body>
 <% if (admin) { %>
 <header class="topbar">
   <div class="topbar-inner">
     <a class="logo" href="/admin/">
-      <span class="logo-mark">SG</span>
+      <img class="logo-img" src="/admin/assets/logo-konsel.png" alt="Logo Kabupaten Konawe Selatan" width="34" height="40">
       <span><strong><%= brand %></strong><small>Pusat kendali integrasi</small></span>
     </a>
     <nav class="mainnav">

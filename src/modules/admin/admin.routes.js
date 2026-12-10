@@ -17,6 +17,8 @@ admin.disable('x-powered-by');
 admin.locals.h = h;
 admin.locals.brand = process.env.ADMIN_BRAND_NAME || 'SIASN Gateway';
 admin.locals.org = process.env.ADMIN_ORG_NAME || 'Kabupaten Konawe Selatan';
+// Versi aset untuk membatalkan cache browser setiap kali server dijalankan ulang
+admin.locals.v = Date.now().toString(36);
 
 admin.use('/assets', express.static(path.join(__dirname, 'public'), { maxAge: '1h' }));
 
