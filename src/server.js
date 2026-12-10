@@ -62,6 +62,10 @@ app.get('/health', async (req, res) => {
 
 // Root Gateway Info
 app.get('/', (req, res) => {
+  // Browser (Accept: text/html) diarahkan ke dashboard; klien API tetap mendapat info JSON
+  if (req.accepts(['json', 'html']) === 'html') {
+    return res.redirect('/admin/');
+  }
   res.json({
     name: 'Webservice SI-ASN Gateway',
     version: '1.0.0',
