@@ -94,5 +94,13 @@ Dokumen ini mencatat status, arsitektur, dan checkpoint pengembangan proyek `web
   - Jejak audit (filter jenis & hasil), Pengguna (Admin/Operator/Auditor), Profil (ganti password)
   - Secret dienkripsi AES-256-GCM dengan `CREDENTIAL_ENCRYPTION_KEY` (.env)
 
-- [ ] **Checkpoint 10: Akses API Aplikasi** — `POST /oauth/token`, middleware token + scope + IP/Origin + rate limit, tutup register publik
+- [x] **Checkpoint 10: Akses API Aplikasi (OAuth2 Client Credentials)**
+  - `POST /oauth/token` (Basic atau body, `grant_type=client_credentials`, scope opsional subset) → access token `sga_…` maks. 900 detik, disimpan sebagai hash
+  - `GET /oauth/me` untuk uji token & identitas aplikasi
+  - `gatewayAuthMiddleware`: validasi token → IP/CIDR & Origin → scope per modul/method (`requiredScope`) → rate limit/menit, kuota 24 jam, proses bersamaan
+  - Penolakan dicatat di `audit_events` (`security.access_denied`, `oauth.token_denied`, maks. 1x/menit per alasan); `api_access_logs.applicationId` terisi
+  - Anti brute force: 20 kredensial salah per IP / 15 menit
+  - Legacy `x-api-key`/JWT tetap jalan dengan header `Deprecation` (`LEGACY_AUTH_ENABLED`), `POST /auth/register` → 410 (`LEGACY_REGISTER_ENABLED`)
+  - `TRUST_PROXY` (default `loopback`) untuk membaca IP asli di belakang reverse proxy
+  - Uji end-to-end lokal: 23/23 lulus
 - [ ] **Checkpoint 12: Panduan Integrasi** — Swagger & halaman panduan

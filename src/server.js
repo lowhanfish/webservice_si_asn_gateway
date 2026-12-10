@@ -9,11 +9,18 @@ const tokenService = require('./services/tokenService');
 const apiRoutes = require('./routes');
 const authRoutes = require('./modules/auth/auth.routes');
 const adminDashboard = require('./modules/admin/admin.routes');
-const authMiddleware = require('./middlewares/authMiddleware');
+const gatewayAuthMiddleware = require('./middlewares/gatewayAuthMiddleware');
+const oauthRoutes = require('./modules/oauth/oauth.routes');
 const auditLogMiddleware = require('./middlewares/auditLogMiddleware');
 const swaggerDocument = require('./docs/swagger.json');
 
 const app = express();
+
+// IP klien (req.ip) hanya membaca X-Forwarded-For dari proxy tepercaya.
+// Default 'loopback': cocok untuk reverse proxy (nginx) di server yang sama.
+// Contoh lain: TRUST_PROXY=false, TRUST_PROXY=1, TRUST_PROXY=10.0.0.0/8
+const trustProxy = process.env.TRUST_PROXY ?? 'loopback';
+app.set('trust proxy', trustProxy === 'false' ? false : /^\d+$/.test(trustProxy) ? Number(trustProxy) : trustProxy);
 
 // Middleware Global
 app.use(cors({
@@ -61,8 +68,11 @@ app.get('/', (req, res) => {
     documentation: '/api-docs',
     health: '/health',
     dashboard: '/admin',
+    oauth: {
+      token: 'POST /oauth/token',
+      me: 'GET /oauth/me'
+    },
     auth: {
-      register: 'POST /auth/register',
       login: 'POST /auth/login',
       refresh: 'POST /auth/refresh',
       logout: 'POST /auth/logout',
@@ -79,17 +89,21 @@ app.use('/docs', (req, res) => res.redirect('/api-docs'));
 // Dashboard Admin (registrasi aplikasi, kredensial, jejak audit)
 app.use('/admin', adminDashboard);
 
-// Modul Autentikasi Pengguna Gateway (Publik)
+// OAuth2 client credentials untuk aplikasi terdaftar
+app.use('/oauth', oauthRoutes);
+
+// Modul Autentikasi Pengguna Gateway (legacy)
 app.use('/auth', authRoutes);
 
-// Pendaftaran Modular Routes BKN (Dilindungi oleh Auth Middleware: HttpOnly Cookie atau x-api-key)
+// Pendaftaran Modular Routes BKN
+// Dilindungi gatewayAuthMiddleware: access token aplikasi (Bearer sga_...) atau jalur legacy (x-api-key / JWT)
 // Mendukung pemanggilan via:
 // 1. /apisiasn/1.0/... (URL standar BKN)
 // 2. /api/... (Shorthand)
 // 3. /... (Langsung dari root, misal /pns/data-utama/...)
-app.use('/apisiasn/1.0', authMiddleware, apiRoutes);
-app.use('/api', authMiddleware, apiRoutes);
-app.use('/', authMiddleware, apiRoutes);
+app.use('/apisiasn/1.0', gatewayAuthMiddleware, apiRoutes);
+app.use('/api', gatewayAuthMiddleware, apiRoutes);
+app.use('/', gatewayAuthMiddleware, apiRoutes);
 
 // Global Error Handler
 app.use((err, req, res, next) => {

@@ -1,4 +1,5 @@
 const prisma = require('../helpers/prisma');
+const auditService = require('../services/auditService');
 
 /**
  * Middleware untuk mencatat riwayat akses (Audit Trail / Access History)
@@ -15,9 +16,7 @@ function auditLogMiddleware(req, res, next) {
     }
 
     const executionTime = Date.now() - startTime;
-    const clientIp = req.headers['x-forwarded-for']?.split(',')[0].trim() || 
-                     req.socket?.remoteAddress || 
-                     req.ip || null;
+    const clientIp = auditService.clientIp(req);
 
     // Ambil domain pemanggil dari header Origin atau Referer
     let domain = req.headers['origin'] || req.headers['referer'] || null;

@@ -246,6 +246,50 @@ Sistem telah dilengkapi dengan akun administrator utama untuk login pertama kali
 
 ---
 
+## 🖥️ Dashboard Admin & Akses API Aplikasi (OAuth2)
+
+Sejak Checkpoint 10, setiap aplikasi yang ingin mengakses data SIASN **didaftarkan lewat dashboard** dan memakai **OAuth2 client credentials**. Registrasi mandiri `POST /auth/register` sudah ditutup (HTTP 410).
+
+### Dashboard `/admin`
+- Login dengan akun dashboard (dibuat oleh `npm run seed` dari `SEED_ADMIN_*` di `.env`, atau oleh admin di menu **Pengguna**).
+- Peran: **Administrator** (kelola semua), **Operator** OPD (mengajukan aplikasi, memegang aplikasinya sendiri), **Auditor** (hanya membaca).
+- Per aplikasi: whitelist IP/CIDR & Origin, batas permintaan/menit, kuota/24 jam, proses bersamaan, serta kredensial (Client ID/Secret) dengan **izin per modul** (`pns:read`, `jabatan:write`, …; daftar lengkap di `src/config/scopes.js`).
+
+### Alur integrasi aplikasi
+1. Minta **Client ID** (`sgw_…`) dan **Client Secret** (`sgs_…`) ke admin gateway. Simpan di backend, bukan di frontend.
+2. Ambil access token (berlaku maks. 15 menit, tanpa refresh token):
+   ```bash
+   curl -X POST http://localhost:3005/oauth/token \
+     -u "sgw_xxx:sgs_xxx" \
+     -d grant_type=client_credentials
+   # opsional: -d "scope=pns:read" untuk membatasi izin token
+   ```
+   Respons: `{ "access_token": "sga_…", "token_type": "Bearer", "expires_in": 900, "scope": "pns:read jabatan:write" }`
+3. Panggil endpoint SIASN dengan token tersebut:
+   ```bash
+   curl http://localhost:3005/apisiasn/1.0/pns/data-utama/199001012020011001 \
+     -H "Authorization: Bearer sga_…"
+   ```
+4. Uji token & lihat identitas aplikasi: `GET /oauth/me`.
+
+| Kode | Arti |
+|---|---|
+| `401 invalid_client` | Client ID/Secret salah, kredensial dicabut/kedaluwarsa, atau aplikasi tidak aktif |
+| `401 invalid_token` | Access token salah, dicabut, atau kedaluwarsa → minta token baru |
+| `403 access_denied` | IP atau Origin tidak termasuk daftar yang diizinkan |
+| `403 insufficient_scope` | Token tidak punya izin untuk modul/method tersebut |
+| `429 rate_limited` | Batas per menit, kuota 24 jam, atau proses bersamaan terlampaui (lihat header `Retry-After`) |
+
+### Jalur lama (legacy)
+`x-api-key` dan JWT cookie dari Checkpoint 7 masih diterima selama masa transisi; responsnya diberi header `Deprecation: true`. Matikan dengan `LEGACY_AUTH_ENABLED=false` setelah semua klien pindah.
+
+> [!IMPORTANT]
+> - `CREDENTIAL_ENCRYPTION_KEY` harus sama di setiap server yang memakai database yang sama, dan tidak boleh diganti setelah ada kredensial.
+> - Batas permintaan dihitung di memori proses: bila gateway dijalankan lebih dari satu instance, batas berlaku per instance.
+> - Di belakang reverse proxy, atur `TRUST_PROXY` (default `loopback`) agar IP klien terbaca benar untuk whitelist IP.
+
+---
+
 ## 💻 Panduan Integrasi Aplikasi Klien
 
 Aplikasi klien (SIMPEG / E-Kinerja) dapat memanggil gateway menggunakan prefix:
@@ -265,7 +309,7 @@ Gunakan antarmuka ini untuk melihat daftar parameter, query, dan mencoba endpoin
 
 Gateway ini menerapkan perlindungan akses berbasis **HttpOnly Cookie** dan **API Key**:
 
-#### A. Registrasi Pengguna Baru (`POST /auth/register`)
+#### A. Registrasi Pengguna Baru (`POST /auth/register`) — *ditutup sejak Checkpoint 10, lihat bagian Dashboard Admin*
 Setiap aplikasi pemohon wajib mendaftar dan mencantumkan nama aplikasi serta keperluannya:
 ```bash
 curl -X POST "http://localhost:3005/auth/register" \

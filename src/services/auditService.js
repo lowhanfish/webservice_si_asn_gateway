@@ -22,10 +22,9 @@ const ACTOR_TYPES = new Set(['ADMIN', 'APPLICATION', 'SYSTEM']);
 
 function clientIp(req) {
   if (!req) return null;
-  return req.headers?.['x-forwarded-for']?.split(',')[0].trim() ||
-    req.socket?.remoteAddress ||
-    req.ip ||
-    null;
+  // req.ip menghormati pengaturan 'trust proxy' (lihat server.js)
+  const ip = req.ip || req.socket?.remoteAddress || null;
+  return ip ? ip.replace(/^::ffff:(\d+\.\d+\.\d+\.\d+)$/i, '$1') : null;
 }
 
 async function record({
