@@ -1,0 +1,70 @@
+<%- include('partials/head') %>
+<div class="pagehead">
+  <div>
+    <p class="eyebrow">Pusat kendali integrasi</p>
+    <h1>Ringkasan layanan</h1>
+    <p class="muted">Pantau aplikasi yang terhubung dan aktivitas akses ke SIASN BKN.</p>
+  </div>
+  <% if (admin.role !== 'AUDITOR') { %><a class="btn btn-primary" href="/admin/apps/new">＋ Daftarkan aplikasi</a><% } %>
+</div>
+
+<div class="stats">
+  <div class="stat"><span class="stat-label">Aplikasi aktif</span><strong><%= stats.activeApps %></strong><span class="muted small">Integrasi yang memiliki akses</span></div>
+  <div class="stat"><span class="stat-label">Menunggu persetujuan</span><strong><%= stats.pendingApps %></strong><span class="muted small">Pengajuan dari operator OPD</span></div>
+  <div class="stat"><span class="stat-label">Total permintaan</span><strong><%= stats.totalRequests.toLocaleString('id-ID') %></strong><span class="muted small">Seluruh akses yang tercatat</span></div>
+  <div class="stat"><span class="stat-label">Gagal (7 hari)</span><strong class="<%= stats.failed7 ? 'text-bad' : '' %>"><%= stats.failed7.toLocaleString('id-ID') %></strong><span class="muted small">Respons HTTP 4xx / 5xx</span></div>
+</div>
+
+<div class="grid-2">
+  <section class="card">
+    <div class="cardhead"><h2>Tren tujuh hari</h2><span class="muted small">Berhasil / gagal per hari (WITA)</span></div>
+    <% const W = 560, H = 180, top = 20, bw = 52, gap = (W - bw * trend.length) / (trend.length + 1); %>
+    <svg class="chart" viewBox="0 <%= -top %> <%= W %> <%= H + 28 + top %>" role="img" aria-label="Grafik permintaan tujuh hari">
+      <% trend.forEach((t, i) => { const x = gap + i * (bw + gap); const hOk = Math.round(t.ok / maxTrend * (H - top)); const hBad = Math.round(t.failed / maxTrend * (H - top)); %>
+        <rect class="bar-ok" x="<%= x %>" y="<%= H - hOk - hBad %>" width="<%= bw %>" height="<%= hOk %>" rx="3"><title><%= t.day %>: <%= t.ok %> berhasil</title></rect>
+        <rect class="bar-bad" x="<%= x %>" y="<%= H - hBad %>" width="<%= bw %>" height="<%= hBad %>" rx="3"><title><%= t.day %>: <%= t.failed %> gagal</title></rect>
+        <text class="bar-val" x="<%= x + bw / 2 %>" y="<%= H - hOk - hBad - 6 %>"><%= t.total %></text>
+        <text class="bar-lbl" x="<%= x + bw / 2 %>" y="<%= H + 20 %>"><%= t.day %></text>
+      <% }) %>
+      <line class="axis" x1="0" y1="<%= H %>" x2="<%= W %>" y2="<%= H %>"/>
+    </svg>
+    <p class="legend"><span class="sw sw-ok"></span>Berhasil <span class="sw sw-bad"></span>Gagal</p>
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>Kredensial mendekati kedaluwarsa</h2><span class="muted small">Berakhir dalam 30 hari</span></div>
+    <% if (expiring.length === 0) { %>
+      <p class="empty">Tidak ada kredensial yang akan berakhir dalam 30 hari.</p>
+    <% } else { %>
+      <ul class="list">
+        <% expiring.forEach(c => { %>
+          <li><a href="/admin/apps/<%= c.applicationId %>"><strong><%= c.application.name %></strong></a> · <%= c.label %><br>
+            <span class="muted small">Berakhir <%= h.fmtDateTime(c.expiresAt) %></span></li>
+        <% }) %>
+      </ul>
+    <% } %>
+  </section>
+</div>
+
+<section class="card">
+  <div class="cardhead"><h2>Akses terbaru</h2><a href="/admin/audit" class="small">Jejak audit →</a></div>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Waktu</th><th>Pemanggil</th><th>Method</th><th>Endpoint</th><th>Status</th><th>Durasi</th></tr></thead>
+    <tbody>
+    <% if (recentLogs.length === 0) { %><tr><td colspan="6" class="empty">Belum ada akses tercatat.</td></tr><% } %>
+    <% recentLogs.forEach(l => { %>
+      <tr>
+        <td class="nowrap"><%= h.fmtDateTime(l.createdAt) %></td>
+        <td><% if (l.application) { %><a href="/admin/apps/<%= l.application.id %>"><%= l.application.name %></a><% } else if (l.user) { %><%= l.user.appName %> <span class="tag tag-muted">legacy</span><% } else { %><span class="muted"><%= l.domain || 'Tanpa identitas' %></span><% } %></td>
+        <td><code><%= l.method %></code></td>
+        <td class="mono trunc" title="<%= l.endpoint %>"><%= l.endpoint %></td>
+        <td><span class="tag <%= l.statusCode < 400 ? 'tag-ok' : 'tag-bad' %>"><%= l.statusCode %></span></td>
+        <td class="nowrap"><%= l.executionTime %> ms</td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+<%- include('partials/foot') %>

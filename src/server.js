@@ -8,6 +8,7 @@ const config = require('./config/bkn.config');
 const tokenService = require('./services/tokenService');
 const apiRoutes = require('./routes');
 const authRoutes = require('./modules/auth/auth.routes');
+const adminDashboard = require('./modules/admin/admin.routes');
 const authMiddleware = require('./middlewares/authMiddleware');
 const auditLogMiddleware = require('./middlewares/auditLogMiddleware');
 const swaggerDocument = require('./docs/swagger.json');
@@ -59,6 +60,7 @@ app.get('/', (req, res) => {
     version: '1.0.0',
     documentation: '/api-docs',
     health: '/health',
+    dashboard: '/admin',
     auth: {
       register: 'POST /auth/register',
       login: 'POST /auth/login',
@@ -73,6 +75,9 @@ app.get('/', (req, res) => {
 // Swagger UI Documentation
 app.use('/api-docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 app.use('/docs', (req, res) => res.redirect('/api-docs'));
+
+// Dashboard Admin (registrasi aplikasi, kredensial, jejak audit)
+app.use('/admin', adminDashboard);
 
 // Modul Autentikasi Pengguna Gateway (Publik)
 app.use('/auth', authRoutes);
@@ -105,6 +110,7 @@ if (require.main === module) {
     console.log(`📖 Swagger Documentation: http://localhost:${config.port}/api-docs`);
     console.log(`🩺 Health Check:         http://localhost:${config.port}/health`);
     console.log(`🔐 Auth Endpoints:       http://localhost:${config.port}/auth/login`);
+    console.log(`🖥️  Dashboard Admin:      http://localhost:${config.port}/admin`);
     console.log(`🎯 Base Proxy:           http://localhost:${config.port}/apisiasn/1.0/`);
     console.log(`==================================================`);
   });

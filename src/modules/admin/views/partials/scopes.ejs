@@ -1,0 +1,11 @@
+<div class="scopes">
+  <% scopeGroups.forEach(g => { %>
+    <div class="scope-row">
+      <span class="scope-name"><%= g.label %><code><%= g.module %></code></span>
+      <label class="check"><input type="checkbox" name="scopes" value="<%= g.module %>:read" <%= selected.includes(`${g.module}:read`) ? 'checked' : '' %>> Baca</label>
+      <% if (g.write) { %>
+        <label class="check"><input type="checkbox" name="scopes" value="<%= g.module %>:write" <%= selected.includes(`${g.module}:write`) ? 'checked' : '' %>> Tulis</label>
+      <% } else { %><span class="muted small">—</span><% } %>
+    </div>
+  <% }) %>
+</div>

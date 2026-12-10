@@ -1,0 +1,20 @@
+<%- include('../partials/head') %>
+<p><a href="/admin/apps" class="small">← Kembali ke aplikasi</a></p>
+<div class="pagehead">
+  <div>
+    <h1><%= admin.role === 'OPERATOR' ? 'Ajukan aplikasi' : 'Daftarkan aplikasi' %></h1>
+    <p class="muted">Identitas aplikasi menjadi dasar pengelolaan kredensial, izin, dan batas pemakaian.</p>
+  </div>
+</div>
+<form class="card stack" method="post" action="/admin/apps">
+  <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+  <%- include('../partials/appfields') %>
+  <fieldset>
+    <legend>Izin API yang dibutuhkan</legend>
+    <p class="hint">Pilih seperlunya. Izin final ditetapkan admin saat menerbitkan kredensial.</p>
+    <%- include('../partials/scopes', { selected: form.requestedScopes || [] }) %>
+  </fieldset>
+  <p class="hint">Aplikasi baru memakai batas 30 permintaan/menit, 500 permintaan/24 jam, dan 2 proses bersamaan. Admin dapat mengubahnya setelah aplikasi dibuat.</p>
+  <div><button class="btn btn-primary" type="submit"><%= admin.role === 'OPERATOR' ? 'Kirim pengajuan →' : 'Simpan aplikasi →' %></button></div>
+</form>
+<%- include('../partials/foot') %>

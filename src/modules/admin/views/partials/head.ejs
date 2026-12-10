@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · <%= brand %></title>
+  <link rel="stylesheet" href="/admin/assets/admin.css">
+  <script src="/admin/assets/admin.js" defer></script>
+</head>
+<body>
+<% if (admin) { %>
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="logo" href="/admin/">
+      <span class="logo-mark">SG</span>
+      <span><strong><%= brand %></strong><small>Pusat kendali integrasi</small></span>
+    </a>
+    <nav class="mainnav">
+      <a href="/admin/" class="<%= nav === 'dashboard' ? 'active' : '' %>">Ringkasan</a>
+      <a href="/admin/apps" class="<%= nav === 'apps' ? 'active' : '' %>">Aplikasi</a>
+      <a href="/admin/audit" class="<%= nav === 'audit' ? 'active' : '' %>">Jejak audit</a>
+      <% if (admin.role === 'ADMIN') { %><a href="/admin/users" class="<%= nav === 'users' ? 'active' : '' %>">Pengguna</a><% } %>
+      <a href="/admin/profile" class="<%= nav === 'profile' ? 'active' : '' %>">Profil</a>
+      <a href="/api-docs" target="_blank" rel="noopener">API Docs ↗</a>
+    </nav>
+  </div>
+</header>
+<div class="subbar">
+  <div class="subbar-inner">
+    <span class="crumb"><%= org %> / Layanan SIASN BKN</span>
+    <span class="who"><span class="dot"></span><%= admin.name %> · <%= h.ROLES[admin.role] %></span>
+    <form method="post" action="/admin/logout" class="inline">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <button class="linkbtn" type="submit">Keluar</button>
+    </form>
+  </div>
+</div>
+<% } %>
+<main class="<%= admin ? 'page' : 'page-auth' %>">
+<% if (flash) { %>
+  <div class="flash flash-<%= flash.type %>"><%= flash.message %></div>
+<% } %>

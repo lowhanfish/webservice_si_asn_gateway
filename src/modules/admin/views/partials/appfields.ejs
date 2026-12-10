@@ -1,0 +1,34 @@
+<div class="grid-2">
+  <label>Nama aplikasi
+    <input name="name" value="<%= form.name %>" maxlength="100" required placeholder="mis. SIMPEG Konawe Selatan">
+  </label>
+  <label>Instansi / penanggung jawab
+    <input name="institution" value="<%= form.institution %>" maxlength="150" required placeholder="mis. BKPSDM">
+  </label>
+</div>
+<label>Keperluan integrasi
+  <textarea name="purpose" rows="2" placeholder="Data apa yang dibutuhkan dan untuk apa"><%= form.purpose %></textarea>
+</label>
+<% if (admin.role === 'ADMIN') { %>
+<label>Operator pemilik aplikasi
+  <select name="ownerId">
+    <option value="">Belum ditetapkan</option>
+    <% operators.forEach(o => { %><option value="<%= o.id %>" <%= form.ownerId === o.id ? 'selected' : '' %>><%= o.name %> (<%= o.username %>)</option><% }) %>
+  </select>
+  <span class="hint">Hanya operator yang dipilih dapat melihat aplikasi ini dan menyalin kredensialnya.</span>
+</label>
+<% } %>
+<fieldset>
+  <legend>IP dan URL yang diizinkan</legend>
+  <p class="hint">Satu alamat per baris. Daftar kosong berarti tidak dibatasi. Jika keduanya diisi, keduanya harus sesuai.</p>
+  <div class="grid-2">
+    <label>IP / CIDR yang diizinkan
+      <textarea name="allowedIps" rows="3" class="mono" placeholder="103.10.20.30&#10;10.0.0.0/24"><%= form.allowedIps %></textarea>
+      <span class="hint">IP publik keluar server aplikasi. Uji lokal: 127.0.0.1 atau ::1.</span>
+    </label>
+    <label>URL asal (Origin) yang diizinkan
+      <textarea name="allowedOrigins" rows="3" class="mono" placeholder="https://simpeg.konaweselatankab.go.id"><%= form.allowedOrigins %></textarea>
+      <span class="hint">Skema, host, dan port saja; tanpa path atau wildcard.</span>
+    </label>
+  </div>
+</fieldset>

@@ -1,0 +1,46 @@
+<%- include('../partials/head') %>
+<div class="pagehead">
+  <div>
+    <p class="eyebrow">Manajemen akses</p>
+    <h1>Aplikasi</h1>
+    <p class="muted">Pendaftaran, pengajuan, dan akses aplikasi dalam satu daftar.</p>
+  </div>
+  <% if (admin.role !== 'AUDITOR') { %><a class="btn btn-primary" href="/admin/apps/new">＋ Daftarkan aplikasi</a><% } %>
+</div>
+
+<form class="card filters" method="get" action="/admin/apps">
+  <label>Cari aplikasi<input name="q" value="<%= q %>" placeholder="Nama aplikasi atau instansi"></label>
+  <label>Status
+    <select name="status">
+      <option value="">Semua status</option>
+      <% Object.entries(h.APP_STATUS).forEach(([k, v]) => { %><option value="<%= k %>" <%= status === k ? 'selected' : '' %>><%= v.label %></option><% }) %>
+    </select>
+  </label>
+  <div class="filter-actions"><button class="btn" type="submit">Terapkan</button><a class="btn btn-ghost" href="/admin/apps">Reset</a></div>
+</form>
+
+<section class="card">
+  <p class="muted small"><%= total %> aplikasi · Akses API memakai Client ID/Secret → access token singkat.</p>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Aplikasi / Instansi</th><th>Operator</th><th>Status</th><th>Kredensial aktif</th><th>Batas / menit</th><th>Kuota / 24 jam</th><th>Dibuat</th><th></th></tr></thead>
+    <tbody>
+    <% if (apps.length === 0) { %><tr><td colspan="8" class="empty">Belum ada aplikasi<%= q || status ? ' yang cocok dengan filter' : '' %>.</td></tr><% } %>
+    <% apps.forEach(a => { const s = h.APP_STATUS[a.status]; %>
+      <tr>
+        <td><strong><%= a.name %></strong><br><span class="muted small"><%= a.institution %></span></td>
+        <td><%= a.owner ? a.owner.name : '—' %></td>
+        <td><span class="tag tag-<%= s.tone %>"><%= s.label %></span></td>
+        <td><%= a._count.credentials %></td>
+        <td><%= a.rateLimitPerMinute %></td>
+        <td><%= a.quotaPerDay.toLocaleString('id-ID') %></td>
+        <td class="nowrap"><%= h.fmtDate(a.createdAt) %></td>
+        <td><a href="/admin/apps/<%= a.id %>">Detail →</a></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <%- include('../partials/pager', { base: `/admin/apps?q=${encodeURIComponent(q)}&status=${encodeURIComponent(status)}` }) %>
+</section>
+<%- include('../partials/foot') %>

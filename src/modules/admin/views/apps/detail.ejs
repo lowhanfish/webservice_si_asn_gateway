@@ -1,0 +1,163 @@
+<%- include('../partials/head') %>
+<% const s = h.APP_STATUS[app.status]; const isAdmin = admin.role === 'ADMIN'; const canReveal = isAdmin || (admin.role === 'OPERATOR' && app.ownerId === admin.id); %>
+<p><a href="/admin/apps" class="small">← Semua aplikasi</a></p>
+<div class="pagehead">
+  <div>
+    <h1><%= app.name %> <span class="tag tag-<%= s.tone %>"><%= s.label %></span></h1>
+    <p class="muted"><%= app.institution %> · <span class="mono small"><%= app.id %></span></p>
+  </div>
+  <div class="pagehead-meta muted small">
+    <%= requestCount.toLocaleString('id-ID') %> permintaan tercatat<br>
+    <%= activeTokens %> access token aktif
+  </div>
+</div>
+
+<% if (app.status === 'PENDING') { %>
+<section class="card card-warn">
+  <h2>Menunggu persetujuan</h2>
+  <p>Diajukan oleh <strong><%= app.createdBy ? app.createdBy.name : '—' %></strong> pada <%= h.fmtDateTime(app.createdAt) %>.</p>
+  <% if (app.purpose) { %><p class="muted">Keperluan: <%= app.purpose %></p><% } %>
+  <% if (Array.isArray(app.requestedScopes) && app.requestedScopes.length) { %>
+    <p>Izin yang diajukan: <% app.requestedScopes.forEach(sc => { %><code class="scope"><%= sc %></code> <% }) %></p>
+  <% } %>
+  <% if (isAdmin) { %>
+  <form method="post" action="/admin/apps/<%= app.id %>/review" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <label>Catatan (wajib jika ditolak)<textarea name="reviewNote" rows="2"></textarea></label>
+    <div class="row">
+      <button class="btn btn-primary" name="decision" value="approve">Setujui aplikasi</button>
+      <button class="btn btn-danger" name="decision" value="reject">Tolak</button>
+    </div>
+  </form>
+  <% } %>
+</section>
+<% } else if (app.status === 'REJECTED') { %>
+<section class="card card-bad"><h2>Pengajuan ditolak</h2><p><%= app.reviewNote || 'Tanpa catatan.' %></p>
+  <p class="muted small">Oleh <%= app.reviewedBy ? app.reviewedBy.name : '—' %> · <%= h.fmtDateTime(app.reviewedAt) %></p></section>
+<% } %>
+
+<% const secretBox = issued || revealed; if (secretBox) { %>
+<section class="card card-secret">
+  <h2><%= issued ? 'Kredensial baru — salin sekarang' : 'Kredensial aplikasi' %></h2>
+  <p class="muted small"><%= issued ? 'Client Secret hanya ditampilkan di halaman ini. Simpan di backend aplikasi, bukan di JavaScript frontend atau repositori.' : 'Tampilan ini tercatat di jejak audit. Jangan bagikan lewat chat terbuka.' %></p>
+  <div class="secret-row"><span>Client ID</span><code id="cid"><%= secretBox.clientId %></code><button class="btn btn-ghost" type="button" data-copy="cid">Salin</button></div>
+  <div class="secret-row"><span>Client Secret</span><code id="csec"><%= secretBox.clientSecret %></code><button class="btn btn-ghost" type="button" data-copy="csec">Salin</button></div>
+</section>
+<% } %>
+
+<section class="card">
+  <div class="cardhead"><h2>Akses API aplikasi</h2></div>
+  <ol class="steps">
+    <li><strong>Siapkan kredensial.</strong> Client ID dan Client Secret disimpan di backend aplikasi.</li>
+    <li><strong>Ambil access token.</strong> Kirim kredensial ke <code>POST /oauth/token</code> (grant <code>client_credentials</code>).</li>
+    <li><strong>Akses SIASN.</strong> Gunakan <code>Authorization: Bearer &lt;access_token&gt;</code> pada endpoint gateway.</li>
+  </ol>
+  <p class="hint">Access token berumur pendek (maks. 15 menit) dan tidak memiliki refresh token. Saat kedaluwarsa, minta token baru dengan kredensial yang masih aktif.</p>
+</section>
+
+<section class="card">
+  <div class="cardhead"><h2>Kredensial aplikasi</h2><span class="muted small"><%= credentials.length %> kredensial</span></div>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Label / Client ID</th><th>Izin API</th><th>Masa berlaku</th><th>Terakhir digunakan</th><th>Status</th><th>Aksi</th></tr></thead>
+    <tbody>
+    <% if (credentials.length === 0) { %><tr><td colspan="6" class="empty">Belum ada kredensial.</td></tr><% } %>
+    <% credentials.forEach(c => { const st = h.credentialState(c); const active = st.label === 'Aktif'; %>
+      <tr>
+        <td><strong><%= c.label %></strong><br><code class="small"><%= c.clientId %></code></td>
+        <td class="scopes-cell"><% (c.scopes || []).forEach(sc => { %><code class="scope"><%= sc %></code> <% }) %></td>
+        <td class="nowrap"><%= h.fmtDateTime(c.expiresAt) %></td>
+        <td class="nowrap"><%= h.fmtDateTime(c.lastUsedAt) %></td>
+        <td><span class="tag tag-<%= st.tone %>"><%= st.label %></span></td>
+        <td class="actions">
+          <% if (active && canReveal) { %>
+            <form method="post" action="/admin/apps/<%= app.id %>/credentials/<%= c.id %>/reveal" class="inline-form">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+              <input type="password" name="password" placeholder="Password Anda" required autocomplete="current-password">
+              <button class="btn btn-ghost" type="submit">Lihat / Salin</button>
+            </form>
+          <% } %>
+          <% if (active && isAdmin) { %>
+            <form method="post" action="/admin/apps/<%= app.id %>/credentials/<%= c.id %>/rotate" class="inline" data-confirm="Ganti kredensial ini? Kredensial lama langsung dicabut.">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-ghost" type="submit">Ganti</button>
+            </form>
+            <form method="post" action="/admin/apps/<%= app.id %>/credentials/<%= c.id %>/revoke" class="inline" data-confirm="Cabut kredensial ini beserta seluruh access token-nya?">
+              <input type="hidden" name="_csrf" value="<%= csrfToken %>"><button class="btn btn-ghost text-bad" type="submit">Cabut</button>
+            </form>
+          <% } %>
+        </td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <p class="hint">Client Secret tersimpan terenkripsi dan dapat dilihat ulang dengan konfirmasi password. Mengganti kredensial langsung mencabut kredensial lama beserta access token-nya.</p>
+</section>
+
+<% if (isAdmin && app.status === 'ACTIVE') { %>
+<section class="card">
+  <h2>＋ Terbitkan kredensial</h2>
+  <form method="post" action="/admin/apps/<%= app.id %>/credentials" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="grid-2">
+      <label>Label<input name="label" maxlength="100" required placeholder="mis. Backend Produksi"></label>
+      <label>Masa berlaku
+        <select name="validDays">
+          <option value="90">90 hari</option><option value="180" selected>180 hari</option><option value="365">1 tahun</option><option value="730">2 tahun</option>
+        </select>
+      </label>
+    </div>
+    <fieldset><legend>Izin API (scope)</legend>
+      <%- include('../partials/scopes', { selected: Array.isArray(app.requestedScopes) ? app.requestedScopes : [] }) %>
+    </fieldset>
+    <div><button class="btn btn-primary" type="submit">Terbitkan kredensial</button></div>
+  </form>
+</section>
+<% } %>
+
+<% if (isAdmin) { %>
+<section class="card">
+  <h2>Pengaturan aplikasi</h2>
+  <form method="post" action="/admin/apps/<%= app.id %>" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <%- include('../partials/appfields', { form: { name: app.name, institution: app.institution, purpose: app.purpose || '', allowedIps: app.allowedIps || '', allowedOrigins: app.allowedOrigins || '', ownerId: app.ownerId } }) %>
+    <fieldset>
+      <legend>Batas pemakaian</legend>
+      <div class="grid-4">
+        <label>Permintaan / menit<input type="number" name="rateLimitPerMinute" min="1" value="<%= app.rateLimitPerMinute %>"></label>
+        <label>Permintaan / 24 jam<input type="number" name="quotaPerDay" min="1" value="<%= app.quotaPerDay %>"></label>
+        <label>Proses bersamaan<input type="number" name="maxConcurrent" min="1" value="<%= app.maxConcurrent %>"></label>
+        <% if (['ACTIVE', 'INACTIVE'].includes(app.status)) { %>
+        <label>Status
+          <select name="status"><option value="ACTIVE" <%= app.status === 'ACTIVE' ? 'selected' : '' %>>Aktif</option><option value="INACTIVE" <%= app.status === 'INACTIVE' ? 'selected' : '' %>>Nonaktif</option></select>
+        </label>
+        <% } %>
+      </div>
+      <p class="hint">Nonaktif menghentikan permintaan baru dari aplikasi ini.</p>
+    </fieldset>
+    <div><button class="btn btn-primary" type="submit">Simpan perubahan</button></div>
+  </form>
+</section>
+
+<section class="card card-bad">
+  <h2>Hapus aplikasi</h2>
+  <p class="muted">Menghapus aplikasi dari daftar dan mencabut seluruh kredensial dan access token. Riwayat akses dan jejak audit tetap disimpan.</p>
+  <form method="post" action="/admin/apps/<%= app.id %>/delete" class="inline-form">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <input name="confirmName" placeholder="Ketik: <%= app.name %>" required>
+    <button class="btn btn-danger" type="submit">Hapus aplikasi</button>
+  </form>
+</section>
+<% } else { %>
+<section class="card">
+  <h2>Pengaturan aplikasi</h2>
+  <dl class="kv">
+    <dt>Operator pemilik</dt><dd><%= app.owner ? app.owner.name : 'Belum ditetapkan' %></dd>
+    <dt>Keperluan</dt><dd><%= app.purpose || '—' %></dd>
+    <dt>IP diizinkan</dt><dd class="mono"><%= app.allowedIps || 'Tidak dibatasi' %></dd>
+    <dt>Origin diizinkan</dt><dd class="mono"><%= app.allowedOrigins || 'Tidak dibatasi' %></dd>
+    <dt>Batas</dt><dd><%= app.rateLimitPerMinute %>/menit · <%= app.quotaPerDay %>/24 jam · <%= app.maxConcurrent %> proses bersamaan</dd>
+  </dl>
+</section>
+<% } %>
+<%- include('../partials/foot') %>

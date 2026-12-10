@@ -1,0 +1,29 @@
+<%- include('partials/head') %>
+<div class="auth-wrap">
+  <section class="auth-hero">
+    <p class="eyebrow"><%= brand %> / Administrasi</p>
+    <h1>Satu pintu untuk integrasi data SIASN.</h1>
+    <p class="lead">Kelola aplikasi yang terhubung ke Web Service SIASN BKN dan pantau setiap aksesnya dari satu tempat.</p>
+    <ol class="points">
+      <li><span>01</span> Setiap aplikasi terdaftar dan dibatasi izinnya</li>
+      <li><span>02</span> Token BKN tetap tersimpan di server gateway</li>
+      <li><span>03</span> Setiap akses dan perubahan tercatat</li>
+    </ol>
+  </section>
+  <section class="card auth-card">
+    <h2>Selamat datang kembali</h2>
+    <p class="muted">Masuk dengan username dan password akun dashboard Anda.</p>
+    <form method="post" action="/admin/login" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label>Username
+        <input name="username" value="<%= username %>" autocomplete="username" required autofocus>
+      </label>
+      <label>Password
+        <input name="password" type="password" autocomplete="current-password" required>
+      </label>
+      <button class="btn btn-primary btn-block" type="submit">Masuk ke dashboard →</button>
+    </form>
+    <p class="muted small">Akun dibuat oleh administrator gateway. Hubungi Diskominfo jika memerlukan pemulihan akses.</p>
+  </section>
+</div>
+<%- include('partials/foot') %>

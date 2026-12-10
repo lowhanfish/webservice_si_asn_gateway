@@ -86,6 +86,13 @@ Dokumen ini mencatat status, arsitektur, dan checkpoint pengembangan proyek `web
   - `prisma/seed.js`: membuat akun admin dashboard dari `SEED_ADMIN_*` di `.env` (password acak jika kosong)
   - `npx prisma db push` ke `simpeg_gateway` & `npm run seed` berhasil (admin dashboard `admin` dibuat)
 
+- [x] **Checkpoint 11 (didahulukan): Dashboard Admin** — `/admin`, server-rendered EJS
+  - Login dashboard (sesi HttpOnly cookie + hash di `admin_sessions`, CSRF double-submit, kunci 15 menit setelah 5x gagal), logout
+  - Ringkasan: aplikasi aktif, menunggu persetujuan, total permintaan, gagal 7 hari, grafik 7 hari (WITA), kredensial mendekati kedaluwarsa, akses terbaru
+  - Aplikasi: daftar + filter, daftarkan/ajukan (operator → PENDING), setujui/tolak, pengaturan (IP/CIDR, Origin, rate limit, kuota, proses bersamaan, status, operator pemilik), hapus (soft delete + cabut semua kredensial)
+  - Kredensial: terbitkan (label, scope, masa berlaku), Lihat/Salin dengan konfirmasi password, ganti (rotasi), cabut
+  - Jejak audit (filter jenis & hasil), Pengguna (Admin/Operator/Auditor), Profil (ganti password)
+  - Secret dienkripsi AES-256-GCM dengan `CREDENTIAL_ENCRYPTION_KEY` (.env)
+
 - [ ] **Checkpoint 10: Akses API Aplikasi** — `POST /oauth/token`, middleware token + scope + IP/Origin + rate limit, tutup register publik
-- [ ] **Checkpoint 11: Dashboard Admin** — Ringkasan, Aplikasi, Kredensial, Jejak audit, Pengguna
 - [ ] **Checkpoint 12: Panduan Integrasi** — Swagger & halaman panduan

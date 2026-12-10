@@ -1,0 +1,57 @@
+<%- include('partials/head') %>
+<div class="pagehead">
+  <div>
+    <p class="eyebrow">Pengguna</p>
+    <h1>Manajemen pengguna</h1>
+    <p class="muted">Akun dashboard: Administrator mengelola semuanya, Operator OPD mengajukan dan memegang aplikasinya sendiri, Auditor hanya membaca.</p>
+  </div>
+</div>
+
+<section class="card">
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Nama / Username</th><th>Kontak</th><th>Aplikasi</th><th>Login terakhir</th><th>Peran & status</th></tr></thead>
+    <tbody>
+    <% users.forEach(u => { %>
+      <tr>
+        <td><strong><%= u.name %></strong><br><span class="muted small"><%= u.username %><%= u.id === admin.id ? ' · Anda' : '' %></span></td>
+        <td class="small"><%= u.email || 'Email belum diisi' %><br><%= u.phone || 'Nomor HP belum diisi' %></td>
+        <td><%= u._count.ownedApplications %></td>
+        <td class="nowrap"><%= h.fmtDateTime(u.lastLoginAt) %></td>
+        <td>
+          <% if (u.id === admin.id) { %>
+            <span class="tag tag-ok"><%= h.ROLES[u.role] %></span>
+          <% } else { %>
+          <form method="post" action="/admin/users/<%= u.id %>" class="inline-form">
+            <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+            <select name="role"><% Object.entries(h.ROLES).forEach(([k, v]) => { %><option value="<%= k %>" <%= u.role === k ? 'selected' : '' %>><%= v %></option><% }) %></select>
+            <select name="status"><option value="ACTIVE" <%= u.status === 'ACTIVE' ? 'selected' : '' %>>Aktif</option><option value="INACTIVE" <%= u.status === 'INACTIVE' ? 'selected' : '' %>>Nonaktif</option></select>
+            <button class="btn btn-ghost" type="submit">Simpan</button>
+          </form>
+          <% } %>
+        </td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="card">
+  <h2>＋ Tambah pengguna</h2>
+  <form method="post" action="/admin/users" class="stack">
+    <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+    <div class="grid-2">
+      <label>Nama lengkap<input name="name" value="<%= form.name || '' %>" required maxlength="100"></label>
+      <label>Username<input name="username" value="<%= form.username || '' %>" required maxlength="50" pattern="[a-z0-9._\-]{3,50}"></label>
+      <label>Email<input name="email" type="email" value="<%= form.email || '' %>" maxlength="100"></label>
+      <label>Nomor HP<input name="phone" value="<%= form.phone || '' %>" maxlength="30"></label>
+      <label>Peran
+        <select name="role"><% Object.entries(h.ROLES).forEach(([k, v]) => { %><option value="<%= k %>" <%= (form.role || 'OPERATOR') === k ? 'selected' : '' %>><%= v %></option><% }) %></select>
+      </label>
+      <label>Password awal<input name="password" type="password" minlength="10" required autocomplete="new-password"><span class="hint">Minimal 10 karakter. Minta pengguna menggantinya di menu Profil.</span></label>
+    </div>
+    <div><button class="btn btn-primary" type="submit">Tambah pengguna</button></div>
+  </form>
+</section>
+<%- include('partials/foot') %>

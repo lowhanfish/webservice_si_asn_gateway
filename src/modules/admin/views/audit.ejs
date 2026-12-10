@@ -1,0 +1,49 @@
+<%- include('partials/head') %>
+<div class="pagehead">
+  <div>
+    <p class="eyebrow">Pengawasan aktivitas</p>
+    <h1>Jejak audit</h1>
+    <p class="muted">Login, perubahan pengaturan, dan pengelolaan kredensial. Terbaru lebih dahulu.</p>
+  </div>
+</div>
+
+<form class="card filters" method="get" action="/admin/audit">
+  <label>Jenis kejadian
+    <select name="type">
+      <option value="">Semua kejadian</option>
+      <% Object.entries(h.EVENT_LABELS).forEach(([k, v]) => { %><option value="<%= k %>" <%= type === k ? 'selected' : '' %>><%= v %></option><% }) %>
+    </select>
+  </label>
+  <label>Hasil
+    <select name="outcome">
+      <option value="">Semua hasil</option>
+      <% Object.entries(h.OUTCOME).forEach(([k, v]) => { %><option value="<%= k %>" <%= outcome === k ? 'selected' : '' %>><%= v.label %></option><% }) %>
+    </select>
+  </label>
+  <div class="filter-actions"><button class="btn" type="submit">Terapkan</button><a class="btn btn-ghost" href="/admin/audit">Reset</a></div>
+</form>
+
+<section class="card">
+  <p class="muted small"><%= total.toLocaleString('id-ID') %> kejadian</p>
+  <div class="tablewrap">
+  <table>
+    <thead><tr><th>Waktu</th><th>Kejadian</th><th>Hasil</th><th>Pelaku</th><th>Aplikasi</th><th>Keterangan</th><th>IP</th></tr></thead>
+    <tbody>
+    <% if (events.length === 0) { %><tr><td colspan="7" class="empty">Belum ada kejadian tercatat.</td></tr><% } %>
+    <% events.forEach(e => { const o = h.OUTCOME[e.outcome] || h.OUTCOME.INFO; %>
+      <tr>
+        <td class="nowrap"><%= h.fmtDateTime(e.createdAt) %></td>
+        <td><strong><%= h.EVENT_LABELS[e.eventType] || e.eventType %></strong><br><code class="small"><%= e.eventType %></code></td>
+        <td><span class="tag tag-<%= o.tone %>"><%= o.label %></span></td>
+        <td><%= e.actorAdmin ? e.actorAdmin.name : (e.actorType === 'SYSTEM' ? 'Sistem' : e.actorType) %></td>
+        <td><% if (e.application) { %><a href="/admin/apps/<%= e.application.id %>"><%= e.application.name %></a><% } else { %>—<% } %></td>
+        <td class="audit-note"><%= e.message || '' %><% if (e.metadata) { %><code class="small"><%= JSON.stringify(e.metadata) %></code><% } %></td>
+        <td class="mono small"><%= e.ip || '—' %></td>
+      </tr>
+    <% }) %>
+    </tbody>
+  </table>
+  </div>
+  <%- include('partials/pager', { base: `/admin/audit?type=${encodeURIComponent(type)}&outcome=${encodeURIComponent(outcome)}` }) %>
+</section>
+<%- include('partials/foot') %>

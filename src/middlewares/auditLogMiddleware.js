@@ -9,7 +9,8 @@ function auditLogMiddleware(req, res, next) {
 
   res.on('finish', async () => {
     // Jangan catat request health check atau asset statis swagger agar DB tidak penuh sampah
-    if (req.originalUrl === '/health' || req.originalUrl.startsWith('/api-docs/')) {
+    // Dashboard admin dicatat terpisah di audit_events
+    if (req.originalUrl === '/health' || req.originalUrl.startsWith('/api-docs/') || req.originalUrl.startsWith('/admin')) {
       return;
     }
 
@@ -33,6 +34,7 @@ function auditLogMiddleware(req, res, next) {
       await prisma.apiAccessLog.create({
         data: {
           userId: req.user?.id || null,
+          applicationId: req.application?.id || null,
           endpoint: req.originalUrl,
           method: req.method,
           domain: domain || req.headers['host'] || 'Direct / Server-to-Server',

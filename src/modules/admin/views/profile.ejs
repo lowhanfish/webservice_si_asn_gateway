@@ -1,0 +1,25 @@
+<%- include('partials/head') %>
+<div class="pagehead"><div><p class="eyebrow">Akun</p><h1>Profil saya</h1></div></div>
+<div class="grid-2">
+  <section class="card">
+    <h2>Informasi akun</h2>
+    <dl class="kv">
+      <dt>Nama</dt><dd><%= admin.name %></dd>
+      <dt>Username</dt><dd><%= admin.username %></dd>
+      <dt>Peran</dt><dd><%= h.ROLES[admin.role] %></dd>
+      <dt>Email</dt><dd><%= admin.email || '—' %></dd>
+      <dt>Login terakhir</dt><dd><%= h.fmtDateTime(admin.lastLoginAt) %></dd>
+    </dl>
+  </section>
+  <section class="card">
+    <h2>Ganti password</h2>
+    <form method="post" action="/admin/profile/password" class="stack">
+      <input type="hidden" name="_csrf" value="<%= csrfToken %>">
+      <label>Password saat ini<input type="password" name="currentPassword" required autocomplete="current-password"></label>
+      <label>Password baru<input type="password" name="newPassword" minlength="10" required autocomplete="new-password"></label>
+      <label>Ulangi password baru<input type="password" name="confirmPassword" minlength="10" required autocomplete="new-password"></label>
+      <div><button class="btn btn-primary" type="submit">Simpan password</button></div>
+    </form>
+  </section>
+</div>
+<%- include('partials/foot') %>
